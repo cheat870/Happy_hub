@@ -1,0 +1,24 @@
+# Local PostgreSQL for development.
+# The backend connects with: postgresql://videohub:videohub@localhost:5433/videohub
+# (host port 5433 avoids colliding with other local Postgres containers; the container itself still listens on 5432)
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: videohub-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: videohub
+      POSTGRES_PASSWORD: videohub
+      POSTGRES_DB: videohub
+    ports:
+      - '5433:5432'
+    volumes:
+      - videohub-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U videohub -d videohub']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  videohub-pgdata:

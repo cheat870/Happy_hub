@@ -1,0 +1,115 @@
+export interface SafeUser {
+  id: string;
+  username: string;
+  name: string;
+  avatarUrl: string | null;
+  bio: string;
+  role: 'USER' | 'ADMIN';
+  createdAt: string;
+  email?: string;
+}
+
+export interface VideoUser {
+  id: string;
+  username: string;
+  name: string;
+  avatarUrl: string | null;
+}
+
+export type Visibility = 'PUBLIC' | 'PRIVATE' | 'UNLISTED';
+export type VideoStatus = 'PROCESSING' | 'READY' | 'FAILED';
+
+export interface Video {
+  id: string;
+  userId: string;
+  title: string;
+  description: string;
+  videoUrl: string;
+  thumbnailUrl: string | null;
+  storageKey: string;
+  duration: number | null;
+  fileSize: number | null;
+  views: number;
+  likesCount: number;
+  commentsCount: number;
+  tags: string[];
+  visibility: Visibility;
+  status: VideoStatus;
+  createdAt: string;
+  updatedAt: string;
+  user?: VideoUser & { bio?: string; followersCount?: number; isFollowing?: boolean };
+  likedByMe?: boolean;
+}
+
+export interface ProfileUser extends SafeUser {
+  followersCount: number;
+  followingCount: number;
+  videoCount: number;
+  isFollowing?: boolean;
+  isOwner?: boolean;
+}
+
+export interface CommentItem {
+  id: string;
+  content: string;
+  createdAt: string;
+  likesCount: number;
+  likedByMe: boolean;
+  user: VideoUser;
+  replies: {
+    id: string;
+    content: string;
+    createdAt: string;
+    likesCount: number;
+    likedByMe: boolean;
+    user: VideoUser;
+  }[];
+}
+
+export interface NotificationItem {
+  id: string;
+  type: 'FOLLOW' | 'VIDEO_LIKE' | 'COMMENT' | 'COMMENT_REPLY';
+  read: boolean;
+  createdAt: string;
+  actor: VideoUser;
+  video?: { id: string; title: string; thumbnailUrl: string | null } | null;
+  commentId?: string | null;
+}
+
+export interface Pagination {
+  page: number;
+  limit: number;
+  total: number;
+  hasMore: boolean;
+}
+
+export interface SearchUserResult {
+  id: string;
+  username: string;
+  name: string;
+  avatarUrl: string | null;
+  bio: string;
+  followersCount: number;
+  videoCount: number;
+}
+
+export interface AdminUser extends SafeUser {
+  banned: boolean;
+  videoCount: number;
+  followersCount: number;
+}
+
+export interface ReportItem {
+  id: string;
+  reason: string;
+  details: string;
+  status: 'OPEN' | 'RESOLVED' | 'DISMISSED';
+  createdAt: string;
+  reporter: VideoUser;
+  video: {
+    id: string;
+    title: string;
+    thumbnailUrl: string | null;
+    user: VideoUser;
+  };
+}

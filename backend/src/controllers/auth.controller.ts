@@ -1,0 +1,211 @@
+import type { Request, Response } from 'express';
+import crypto from 'crypto';
+import { z } from 'zod';
+import { prisma } from '../config/prisma';
+import { env, isGoogleConfigured } from '../config/env';
+import { asyncHandler } from '../utils/asyncHandler';
+import { hashPassword, verifyPassword } from '../utils/password';
+import { signToken } from '../utils/jwt';
+import { toSafeUser } from '../utils/serializers';
+import { ApiError } from '../middleware/error';
+import { clearAuthCookie, requireAuth, setAuthCookie } from '../middleware/auth';
+import { validateBody } from '../middleware/validate';
+import { fetchGoogleUser, googleAuthUrl } from '../services/google.service';
+import { sendPasswordResetEmail } from '../services/email.service';
+
+const usernameSchema = z
+  .string()
+  .min(3, 'Username must be at least 3 characters')
+  .max(20, 'Username must be at most 20 characters')
+  .regex(/^[a-zA-Z0-9_]+$/, 'Username can only contain letters, numbers and underscores');
+
+const passwordSchema = z.string().min(8, 'Password must be at least 8 characters').max(72);
+
+const registerSchema = z.object({
+  email: z.string().email('Enter a valid email address').max(255),
+  password: passwordSchema,
+  name: z.string().trim().min(1, 'Name is required').max(50),
+  username: usernameSchema.optional(),
+});
+
+const loginSchema = z.object({
+  email: z.string().email('Enter a valid email address'),
+  password: z.string().min(1, 'Password is required'),
+});
+
+const forgotSchema = z.object({ email: z.string().email('Enter a valid email address') });
+
+const resetSchema = z.object({
+  token: z.string().min(10),
+  password: passwordSchema,
+});
+
+function issueSession(res: Response, user: { id: string; role: 'USER' | 'ADMIN' }) {
+  const token = signToken({ sub: user.id, role: user.role });
+  setAuthCookie(res, token);
+  return token;
+}
+
+/** Generate a unique username from a display name or email localpart. */
+export async function generateUsername(base: string): Promise<string> {
+  const slug = base
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 16);
+  const prefix = slug.length >= 3 ? slug : `user_${slug}`.slice(0, 16);
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const candidate = attempt === 0 ? prefix : `${prefix}_${crypto.randomInt(1000, 9999)}`;
+    const existing = await prisma.user.findUnique({ where: { username: candidate } });
+    if (!existing) return candidate;
+  }
+  return `user_${crypto.randomBytes(6).toString('hex')}`;
+}
+
+export const register = [
+  validateBody(registerSchema),
+  asyncHandler(async (req: Request, res: Response) => {
+    const { email, password, name, username } = req.body as z.infer<typeof registerSchema>;
+    const finalUsername = username ? username.toLowerCase() : await generateUsername(email.split('@')[0]);
+    const passwordHash = await hashPassword(password);
+    try {
+      const user = await prisma.user.create({
+        data: { email: email.toLowerCase(), passwordHash, name, username: finalUsername },
+      });
+      issueSession(res, user);
+      res.status(201).json({ user: toSafeUser(user, { includeEmail: true }) });
+    } catch (err: unknown) {
+      if (typeof err === 'object' && err !== null && (err as { code?: string }).code === 'P2002') {
+        const target = (err as { meta?: { target?: string[] } }).meta?.target ?? [];
+        const field = target.includes('username') ? 'username' : 'email';
+        throw new ApiError(409, `An account with this ${field} already exists`);
+      }
+      throw err;
+    }
+  }),
+];
+
+export const login = [
+  validateBody(loginSchema),
+  asyncHandler(async (req: Request, res: Response) => {
+    const { email, password } = req.body as z.infer<typeof loginSchema>;
+    const user = await prisma.user.findUnique({ where: { email: email.toLowerCase() } });
+    // Run a hash even when the user is missing to reduce timing oracles.
+    const hash = user?.passwordHash ?? '$2b$12$invalidinvalidinvalidinvalidinvalidinvalidinvalidinv';
+    const ok = await verifyPassword(password, hash);
+    if (!user || !ok) throw new ApiError(401, 'Invalid email or password');
+    if (user.banned) throw new ApiError(403, 'This account has been banned');
+    issueSession(res, user);
+    res.json({ user: toSafeUser(user, { includeEmail: true }) });
+  }),
+];
+
+export const logout = asyncHandler(async (_req: Request, res: Response) => {
+  clearAuthCookie(res);
+  res.json({ ok: true });
+});
+
+export const me = [
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    res.json({ user: toSafeUser(req.user!, { includeEmail: true }) });
+  }),
+];
+
+// ---------------- Google OAuth (redirect flow) ----------------
+
+export const googleStart = asyncHandler(async (_req: Request, res: Response) => {
+  if (!isGoogleConfigured()) {
+    throw new ApiError(503, 'Google login is not configured on this server');
+  }
+  const state = crypto.randomBytes(16).toString('hex');
+  res.cookie('oauth_state', state, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: env.NODE_ENV === 'production',
+    maxAge: 10 * 60 * 1000,
+    path: '/',
+  });
+  res.redirect(googleAuthUrl(state));
+});
+
+export const googleCallback = asyncHandler(async (req: Request, res: Response) => {
+  if (!isGoogleConfigured()) throw new ApiError(503, 'Google login is not configured on this server');
+  const { code, state } = req.query as { code?: string; state?: string };
+  if (!code || !state || state !== req.cookies?.oauth_state) {
+    throw new ApiError(400, 'Invalid Google login attempt');
+  }
+  res.clearCookie('oauth_state', { path: '/' });
+
+  const profile = await fetchGoogleUser(code);
+  if (!profile.email) throw new ApiError(400, 'Google did not return an email address');
+
+  let user = await prisma.user.findFirst({
+    where: { OR: [{ googleId: profile.sub }, { email: profile.email.toLowerCase() }] },
+  });
+  if (!user) {
+    const username = await generateUsername(profile.email.split('@')[0]);
+    user = await prisma.user.create({
+      data: {
+        email: profile.email.toLowerCase(),
+        googleId: profile.sub,
+        name: profile.name || username,
+        username,
+        avatarUrl: profile.picture ?? null,
+      },
+    });
+  } else if (!user.googleId) {
+    // Existing email/password account: link the Google identity.
+    user = await prisma.user.update({ where: { id: user.id }, data: { googleId: profile.sub } });
+  }
+  if (user.banned) throw new ApiError(403, 'This account has been banned');
+
+  issueSession(res, user);
+  res.redirect(`${env.FRONTEND_URL.replace(/\/+$/, '')}/?signedIn=1`);
+});
+
+// ---------------- Password reset ----------------
+
+export const forgotPassword = [
+  validateBody(forgotSchema),
+  asyncHandler(async (req: Request, res: Response) => {
+    const { email } = req.body as z.infer<typeof forgotSchema>;
+    const user = await prisma.user.findUnique({ where: { email: email.toLowerCase() } });
+    if (user) {
+      const token = crypto.randomBytes(32).toString('hex');
+      const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+      await prisma.passwordResetToken.create({
+        data: { userId: user.id, tokenHash, expiresAt: new Date(Date.now() + 60 * 60 * 1000) },
+      });
+      const resetUrl = `${env.FRONTEND_URL.replace(/\/+$/, '')}/reset-password?token=${token}`;
+      await sendPasswordResetEmail(user.email, resetUrl);
+    }
+    // Always the same response so the endpoint cannot be used to probe emails.
+    res.json({ message: 'If that email is registered, a reset link has been sent.' });
+  }),
+];
+
+export const resetPassword = [
+  validateBody(resetSchema),
+  asyncHandler(async (req: Request, res: Response) => {
+    const { token, password } = req.body as z.infer<typeof resetSchema>;
+    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+    const record = await prisma.passwordResetToken.findUnique({ where: { tokenHash } });
+    if (!record || record.usedAt || record.expiresAt < new Date()) {
+      throw new ApiError(400, 'This reset link is invalid or has expired');
+    }
+    const passwordHash = await hashPassword(password);
+    await prisma.$transaction([
+      prisma.user.update({ where: { id: record.userId }, data: { passwordHash } }),
+      prisma.passwordResetToken.update({
+        where: { id: record.id },
+        data: { usedAt: new Date() },
+      }),
+      // Invalidate every other outstanding reset link for this user.
+      prisma.passwordResetToken.deleteMany({
+        where: { userId: record.userId, usedAt: null, id: { not: record.id } },
+      }),
+    ]);
+    res.json({ message: 'Password updated. You can sign in with your new password.' });
+  }),
+];

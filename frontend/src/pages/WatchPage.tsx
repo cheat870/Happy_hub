@@ -1,0 +1,302 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { Avatar } from '../components/Avatar';
+import { CommentSection } from '../components/CommentSection';
+import { VideoCard } from '../components/VideoCard';
+import { EmptyState, Spinner, TagChip } from '../components/ui';
+import { api, errMessage } from '../services/api';
+import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
+import type { Video } from '../types';
+import { formatBytes, formatCount, timeAgo } from '../utils/format';
+
+export function WatchPage() {
+  const { id } = useParams<{ id: string }>();
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const [video, setVideo] = useState<Video | null>(null);
+  const [upNext, setUpNext] = useState<Video[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [liked, setLiked] = useState(false);
+  const [likesCount, setLikesCount] = useState(0);
+  const [following, setFollowing] = useState(false);
+  const [followBusy, setFollowBusy] = useState(false);
+  const [descOpen, setDescOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const viewRecorded = useRef(false);
+
+  useEffect(() => {
+    setVideo(null);
+    setError(null);
+    viewRecorded.current = false;
+    api
+      .get(`/videos/${id}`)
+      .then((res) => {
+        setVideo(res.data.video);
+        setLiked(Boolean(res.data.video.likedByMe));
+        setLikesCount(res.data.video.likesCount);
+        setFollowing(Boolean(res.data.video.user?.isFollowing));
+      })
+      .catch((err) => setError(errMessage(err, 'Could not load this video')));
+
+    api
+      .get('/videos', { params: { exclude: id, limit: 8 } })
+      .then((res) => setUpNext(res.data.items))
+      .catch(() => setUpNext([]));
+  }, [id]);
+
+  const recordView = () => {
+    if (viewRecorded.current) return;
+    viewRecorded.current = true;
+    api.post(`/videos/${id}/view`).catch(() => undefined);
+  };
+
+  const toggleLike = async () => {
+    if (!user) return toast('Sign in to like videos', 'info');
+    try {
+      if (liked) {
+        const res = await api.delete(`/videos/${id}/like`);
+        setLiked(false);
+        setLikesCount(res.data.likesCount);
+      } else {
+        const res = await api.post(`/videos/${id}/like`);
+        setLiked(true);
+        setLikesCount(res.data.likesCount);
+      }
+    } catch (err) {
+      toast(errMessage(err, 'Could not update like'), 'error');
+    }
+  };
+
+  const toggleFollow = async () => {
+    if (!user) return toast('Sign in to follow creators', 'info');
+    if (!video?.user) return;
+    setFollowBusy(true);
+    try {
+      if (following) {
+        await api.delete(`/users/${video.user.id}/follow`);
+        setFollowing(false);
+      } else {
+        await api.post(`/users/${video.user.id}/follow`);
+        setFollowing(true);
+      }
+    } catch (err) {
+      toast(errMessage(err, 'Could not update follow'), 'error');
+    } finally {
+      setFollowBusy(false);
+    }
+  };
+
+  const share = async () => {
+    const url = window.location.href;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: video?.title, url });
+      } else {
+        await navigator.clipboard.writeText(url);
+        toast('Link copied to clipboard', 'success');
+      }
+    } catch {
+      /* user dismissed the share sheet */
+    }
+  };
+
+  if (error) return <EmptyState title="Video unavailable" message={error} />;
+  if (!video) return <Spinner className="min-h-[50vh]" />;
+
+  const isOwner = user?.id === video.userId;
+
+  return (
+    <div className="mx-auto flex max-w-7xl flex-col gap-6 lg:flex-row">
+      <div className="min-w-0 flex-1">
+        <video
+          key={video.id}
+          src={video.videoUrl}
+          poster={video.thumbnailUrl ?? undefined}
+          controls
+          playsInline
+          onPlay={recordView}
+          className="aspect-video w-full rounded-xl bg-black"
+        />
+
+        <h1 className="mt-4 text-lg font-bold sm:text-xl">{video.title}</h1>
+
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          {video.user && (
+            <div className="flex min-w-0 items-center gap-3">
+              <Link to={`/profile/${video.user.username}`}>
+                <Avatar name={video.user.name} url={video.user.avatarUrl} size={44} />
+              </Link>
+              <div className="min-w-0">
+                <Link to={`/profile/${video.user.username}`} className="block truncate text-sm font-semibold hover:underline">
+                  {video.user.name}
+                </Link>
+                <p className="text-xs text-zinc-500">
+                  {formatCount(video.user.followersCount ?? 0)} followers
+                </p>
+              </div>
+              {!isOwner && (
+                <button
+                  onClick={toggleFollow}
+                  disabled={followBusy}
+                  className={`ml-2 shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold transition ${
+                    following
+                      ? 'bg-zinc-200 text-zinc-800 hover:bg-zinc-300 dark:bg-zinc-700 dark:text-zinc-100'
+                      : 'bg-brand-600 text-white hover:bg-brand-700'
+                  }`}
+                >
+                  {following ? 'Following' : 'Follow'}
+                </button>
+              )}
+            </div>
+          )}
+
+          <div className="ml-auto flex items-center gap-2">
+            <button
+              onClick={toggleLike}
+              className={`flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-semibold transition ${
+                liked
+                  ? 'bg-brand-600 text-white'
+                  : 'bg-zinc-200 hover:bg-zinc-300 dark:bg-zinc-700 dark:hover:bg-zinc-600'
+              }`}
+            >
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill={liked ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2">
+                <path d="M7 10v11H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h3zm0 0 4.2-7.1A1.6 1.6 0 0 1 12.7 2c.8 0 1.4.7 1.4 1.6V8h4.6a2 2 0 0 1 2 2.4l-1.3 6.5a2 2 0 0 1-2 1.6H7" strokeLinejoin="round" />
+              </svg>
+              {formatCount(likesCount)}
+            </button>
+            <button
+              onClick={share}
+              className="flex items-center gap-1.5 rounded-full bg-zinc-200 px-4 py-1.5 text-sm font-semibold hover:bg-zinc-300 dark:bg-zinc-700 dark:hover:bg-zinc-600"
+            >
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M12 3v13m0-13L7 8m5-5 5 5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              Share
+            </button>
+            {user && !isOwner && (
+              <button
+                onClick={() => setReportOpen(true)}
+                className="rounded-full bg-zinc-200 px-3 py-1.5 text-sm font-medium hover:bg-zinc-300 dark:bg-zinc-700 dark:hover:bg-zinc-600"
+                title="Report"
+              >
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M4 21V4m0 0h13l-2.5 4L17 12H4" strokeLinejoin="round" />
+                </svg>
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="mt-4 rounded-xl bg-zinc-100 p-4 text-sm dark:bg-zinc-900">
+          <p className="font-medium">
+            {formatCount(video.views)} views · {timeAgo(video.createdAt)}
+            {video.fileSize ? ` · ${formatBytes(video.fileSize)}` : ''}
+          </p>
+          {video.tags.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-2">
+              {video.tags.map((tag) => (
+                <TagChip key={tag} tag={tag} onClick={(t) => (window.location.href = `/search?q=${encodeURIComponent('#' + t)}`)} />
+              ))}
+            </div>
+          )}
+          {video.description && (
+            <>
+              <button
+                onClick={() => setDescOpen((o) => !o)}
+                className="mt-2 text-xs font-semibold text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300"
+              >
+                {descOpen ? 'Show less' : 'Show more'}
+              </button>
+              {descOpen && (
+                <p className="mt-2 whitespace-pre-wrap text-zinc-700 dark:text-zinc-300">{video.description}</p>
+              )}
+            </>
+          )}
+        </div>
+
+        <CommentSection videoId={video.id} />
+      </div>
+
+      <aside className="w-full shrink-0 lg:w-[380px]">
+        <h2 className="mb-3 text-base font-bold">Up next</h2>
+        <div className="flex flex-col gap-4">
+          {upNext.map((v) => (
+            <VideoCard key={v.id} video={v} />
+          ))}
+          {upNext.length === 0 && <p className="text-sm text-zinc-500">No other videos yet.</p>}
+        </div>
+      </aside>
+
+      <ReportDialog
+        videoId={video.id}
+        open={reportOpen}
+        onClose={() => setReportOpen(false)}
+      />
+    </div>
+  );
+}
+
+function ReportDialog({ videoId, open, onClose }: { videoId: string; open: boolean; onClose: () => void }) {
+  const { toast } = useToast();
+  const [reason, setReason] = useState('SPAM');
+  const [details, setDetails] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const submit = async () => {
+    setBusy(true);
+    try {
+      await api.post(`/videos/${videoId}/report`, { reason, details });
+      toast('Report submitted. Thank you.', 'success');
+      onClose();
+    } catch (err) {
+      toast(errMessage(err, 'Could not submit report'), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={onClose} role="dialog" aria-modal="true">
+      <div className="w-full max-w-sm rounded-xl bg-white p-6 shadow-2xl dark:bg-zinc-900" onClick={(e) => e.stopPropagation()}>
+        <h2 className="mb-4 text-lg font-semibold">Report video</h2>
+        <select
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          className="mb-3 w-full rounded-lg border border-zinc-300 bg-transparent px-3 py-2 text-sm outline-none focus:border-brand-500 dark:border-zinc-700"
+        >
+          <option value="SPAM">Spam or misleading</option>
+          <option value="HARASSMENT">Harassment or bullying</option>
+          <option value="HATE_SPEECH">Hate speech</option>
+          <option value="VIOLENCE">Violent content</option>
+          <option value="SEXUAL_CONTENT">Sexual content</option>
+          <option value="COPYRIGHT">Copyright violation</option>
+          <option value="OTHER">Other</option>
+        </select>
+        <textarea
+          value={details}
+          onChange={(e) => setDetails(e.target.value)}
+          placeholder="Tell us more (optional)"
+          rows={3}
+          className="mb-4 w-full resize-none rounded-lg border border-zinc-300 bg-transparent px-3 py-2 text-sm outline-none focus:border-brand-500 dark:border-zinc-700"
+        />
+        <div className="flex justify-end gap-2">
+          <button
+            onClick={onClose}
+            className="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={submit}
+            disabled={busy}
+            className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
+          >
+            {busy ? 'Submitting…' : 'Report'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

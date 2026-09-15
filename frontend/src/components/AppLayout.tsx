@@ -1,0 +1,271 @@
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
+import { api } from '../services/api';
+import { Avatar } from './Avatar';
+
+function useUnreadCount(enabled: boolean) {
+  const [unread, setUnread] = useState(0);
+  useEffect(() => {
+    if (!enabled) return;
+    let cancelled = false;
+    const load = () =>
+      api
+        .get('/notifications', { params: { limit: 1 } })
+        .then((res) => !cancelled && setUnread(res.data.unreadCount))
+        .catch(() => undefined);
+    load();
+    const timer = window.setInterval(load, 60_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [enabled]);
+  return unread;
+}
+
+function SearchBar() {
+  const [q, setQ] = useState('');
+  const navigate = useNavigate();
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const query = q.trim();
+    if (query) navigate(`/search?q=${encodeURIComponent(query)}`);
+  };
+  return (
+    <form onSubmit={submit} className="hidden flex-1 items-center justify-center sm:flex">
+      <div className="flex w-full max-w-xl">
+        <input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Search videos, creators, tags…"
+          className="w-full rounded-l-full border border-zinc-300 bg-transparent px-4 py-2 text-sm outline-none focus:border-brand-500 dark:border-zinc-700"
+        />
+        <button
+          type="submit"
+          aria-label="Search"
+          className="rounded-r-full border border-l-0 border-zinc-300 bg-zinc-100 px-4 hover:bg-zinc-200 dark:border-zinc-700 dark:bg-zinc-800 dark:hover:bg-zinc-700"
+        >
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
+            <circle cx="11" cy="11" r="7" />
+            <path d="M20 20l-3.5-3.5" />
+          </svg>
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function UserMenu() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const close = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, []);
+
+  if (!user) return null;
+  return (
+    <div className="relative" ref={ref}>
+      <button onClick={() => setOpen((o) => !o)} aria-label="Account menu">
+        <Avatar name={user.name} url={user.avatarUrl} size={36} />
+      </button>
+      {open && (
+        <div className="absolute right-0 z-40 mt-2 w-56 overflow-hidden rounded-xl border border-zinc-200 bg-white py-1 shadow-xl dark:border-zinc-700 dark:bg-zinc-900">
+          <div className="border-b border-zinc-200 px-4 py-3 dark:border-zinc-700">
+            <p className="truncate text-sm font-semibold">{user.name}</p>
+            <p className="truncate text-xs text-zinc-500">@{user.username}</p>
+          </div>
+          {[
+            { to: `/profile/${user.username}`, label: 'Your channel' },
+            { to: '/dashboard', label: 'Dashboard' },
+            { to: '/settings', label: 'Settings' },
+            ...(user.role === 'ADMIN' ? [{ to: '/admin', label: 'Admin panel' }] : []),
+          ].map((item) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              onClick={() => setOpen(false)}
+              className="block px-4 py-2 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800"
+            >
+              {item.label}
+            </Link>
+          ))}
+          <button
+            onClick={async () => {
+              await logout();
+              setOpen(false);
+              navigate('/');
+            }}
+            className="block w-full px-4 py-2 text-left text-sm text-red-600 hover:bg-zinc-100 dark:text-red-400 dark:hover:bg-zinc-800"
+          >
+            Sign out
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const NAV_ITEMS = [
+  { to: '/', label: 'Home', icon: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1v-9.5z' },
+  { to: '/explore', label: 'Explore', icon: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm5 10H7v-2l2-2V9l4-3 4 3v4l2 2v2z' },
+  { to: '/upload', label: 'Upload', icon: 'M12 5v10m0-10 4 4m-4-4-4 4M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2' },
+  { to: '/notifications', label: 'Alerts', icon: 'M12 3a6 6 0 0 0-6 6v3l-1.5 3h15L18 12V9a6 6 0 0 0-6-6zm-2 15a2 2 0 0 0 4 0' },
+];
+
+function navClass({ isActive }: { isActive: boolean }) {
+  return `flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition ${
+    isActive
+      ? 'bg-brand-100 text-brand-700 dark:bg-brand-900/50 dark:text-brand-300'
+      : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800'
+  }`;
+}
+
+function SideNav({ className }: { className?: string }) {
+  const { user } = useAuth();
+  return (
+    <nav className={`flex flex-col gap-1 ${className}`}>
+      {NAV_ITEMS.map((item) => (
+        <NavLink key={item.to} to={item.to} end={item.to === '/'} className={navClass}>
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8">
+            <path d={item.icon} strokeLinejoin="round" />
+          </svg>
+          {item.label}
+        </NavLink>
+      ))}
+      {user ? (
+        <NavLink to={`/profile/${user.username}`} className={navClass}>
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8">
+            <circle cx="12" cy="8" r="4" />
+            <path d="M4 21c0-4 3.6-6 8-6s8 2 8 6" />
+          </svg>
+          Profile
+        </NavLink>
+      ) : (
+        <NavLink to="/login" className={navClass}>
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8">
+            <path d="M15 3h4a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1h-4M10 17l5-5-5-5M15 12H3" />
+          </svg>
+          Sign in
+        </NavLink>
+      )}
+    </nav>
+  );
+}
+
+function BottomNav() {
+  const { user } = useAuth();
+  const unread = useUnreadCount(Boolean(user));
+  return (
+    <nav className="fixed bottom-0 left-0 right-0 z-40 flex border-t border-zinc-200 bg-white/95 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/95 sm:hidden">
+      {NAV_ITEMS.map((item) => (
+        <NavLink
+          key={item.to}
+          to={item.to}
+          end={item.to === '/'}
+          className={({ isActive }) =>
+            `relative flex flex-1 flex-col items-center gap-0.5 py-2 text-[10px] ${
+              isActive ? 'text-brand-600 dark:text-brand-400' : 'text-zinc-500'
+            }`
+          }
+        >
+          <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8">
+            <path d={item.icon} strokeLinejoin="round" />
+          </svg>
+          {item.label}
+          {item.to === '/notifications' && unread > 0 && (
+            <span className="absolute right-1/2 top-0.5 h-2 w-2 translate-x-4 rounded-full bg-red-500" />
+          )}
+        </NavLink>
+      ))}
+    </nav>
+  );
+}
+
+export function AppLayout(): ReactNode {
+  const { user } = useAuth();
+  const { theme, toggle } = useTheme();
+  const unread = useUnreadCount(Boolean(user));
+
+  return (
+    <div className="min-h-screen">
+      <header className="sticky top-0 z-40 border-b border-zinc-200 bg-white/95 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/95">
+        <div className="mx-auto flex h-14 max-w-[1600px] items-center gap-3 px-4">
+          <Link to="/" className="flex shrink-0 items-center gap-2">
+            <img src="/play.svg" alt="" className="h-8 w-8 rounded-lg" />
+            <span className="hidden text-lg font-bold tracking-tight md:inline">VideoHub</span>
+          </Link>
+          <SearchBar />
+          <div className="ml-auto flex shrink-0 items-center gap-1.5">
+            <button
+              onClick={toggle}
+              aria-label="Toggle theme"
+              className="rounded-full p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+            >
+              {theme === 'dark' ? (
+                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
+                  <circle cx="12" cy="12" r="4" />
+                  <path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+                </svg>
+              ) : (
+                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z" />
+                </svg>
+              )}
+            </button>
+            {user ? (
+              <>
+                <Link
+                  to="/upload"
+                  className="hidden items-center gap-1.5 rounded-full bg-zinc-100 px-3 py-1.5 text-sm font-medium hover:bg-zinc-200 sm:flex dark:bg-zinc-800 dark:hover:bg-zinc-700"
+                >
+                  <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M12 5v14m-7-7h14" />
+                  </svg>
+                  Upload
+                </Link>
+                <Link to="/notifications" className="relative rounded-full p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800" aria-label="Notifications">
+                  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M12 3a6 6 0 0 0-6 6v3l-1.5 3h15L18 12V9a6 6 0 0 0-6-6zm-2 15a2 2 0 0 0 4 0" />
+                  </svg>
+                  {unread > 0 && (
+                    <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">
+                      {unread > 9 ? '9+' : unread}
+                    </span>
+                  )}
+                </Link>
+                <UserMenu />
+              </>
+            ) : (
+              <Link
+                to="/login"
+                className="rounded-full bg-brand-600 px-4 py-1.5 text-sm font-semibold text-white hover:bg-brand-700"
+              >
+                Sign in
+              </Link>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <div className="mx-auto flex max-w-[1600px]">
+        <aside className="sticky top-14 hidden h-[calc(100vh-3.5rem)] w-56 shrink-0 overflow-y-auto p-3 sm:block">
+          <SideNav />
+        </aside>
+        <main className="min-w-0 flex-1 px-4 pb-24 pt-4 sm:pb-10">
+          <Outlet />
+        </main>
+      </div>
+
+      <BottomNav />
+    </div>
+  );
+}

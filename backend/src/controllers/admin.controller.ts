@@ -1,0 +1,246 @@
+import type { Request, Response } from 'express';
+import { z } from 'zod';
+import type { ReportStatus } from '@prisma/client';
+import { DeleteObjectCommand, ListObjectsV2Command } from '@aws-sdk/client-s3';
+import { prisma } from '../config/prisma';
+import { isR2Configured } from '../config/env';
+import { getR2Client, r2Bucket } from '../config/r2';
+import { asyncHandler } from '../utils/asyncHandler';
+import { toSafeVideo, toSafeUser, parsePageParams } from '../utils/serializers';
+import { ApiError } from '../middleware/error';
+import { requireAuth, requireRole } from '../middleware/auth';
+import { validateBody } from '../middleware/validate';
+import { removeVideoAsAdmin } from './video.controller';
+
+const adminOnly = [requireAuth, requireRole('ADMIN')];
+
+export const stats = [
+  ...adminOnly,
+  asyncHandler(async (_req: Request, res: Response) => {
+    const [users, bannedUsers, videos, comments, viewAgg, sizeAgg] = await Promise.all([
+      prisma.user.count(),
+      prisma.user.count({ where: { banned: true } }),
+      prisma.video.count(),
+      prisma.comment.count(),
+      prisma.video.aggregate({ _sum: { views: true } }),
+      prisma.video.aggregate({ _sum: { fileSize: true } }),
+    ]);
+    res.json({
+      totalUsers: users,
+      bannedUsers,
+      totalVideos: videos,
+      totalComments: comments,
+      totalViews: viewAgg._sum.views ?? 0,
+      storageBytes: Number(sizeAgg._sum.fileSize ?? 0),
+    });
+  }),
+];
+
+export const listUsers = [
+  ...adminOnly,
+  asyncHandler(async (req: Request, res: Response) => {
+    const { page, limit, skip } = parsePageParams(req.query);
+    const q = String(req.query.q ?? '').trim();
+    const where = q
+      ? {
+          OR: [
+            { username: { contains: q, mode: 'insensitive' as const } },
+            { email: { contains: q, mode: 'insensitive' as const } },
+            { name: { contains: q, mode: 'insensitive' as const } },
+          ],
+        }
+      : {};
+    const [users, total] = await Promise.all([
+      prisma.user.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+        include: { _count: { select: { videos: true, followers: true } } },
+      }),
+      prisma.user.count({ where }),
+    ]);
+    res.json({
+      items: users.map((u) => ({
+        ...toSafeUser(u, { includeEmail: true }),
+        banned: u.banned,
+        createdAt: u.createdAt,
+        videoCount: u._count.videos,
+        followersCount: u._count.followers,
+      })),
+      pagination: { page, limit, total, hasMore: skip + users.length < total },
+    });
+  }),
+];
+
+export const setBanned = [
+  ...adminOnly,
+  validateBody(z.object({ banned: z.boolean() })),
+  asyncHandler(async (req: Request, res: Response) => {
+    const { banned } = req.body as { banned: boolean };
+    if (req.params.id === req.user!.id) throw new ApiError(400, 'You cannot ban yourself');
+    const user = await prisma.user.update({
+      where: { id: String(req.params.id) },
+      data: { banned },
+    });
+    res.json({ user: toSafeUser(user, { includeEmail: true }), banned: user.banned });
+  }),
+];
+
+export const deleteUser = [
+  ...adminOnly,
+  asyncHandler(async (req: Request, res: Response) => {
+    const userId = String(req.params.id);
+    if (userId === req.user!.id) throw new ApiError(400, 'You cannot delete your own account here');
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new ApiError(404, 'User not found');
+
+    // Best-effort cleanup of every media object this user uploaded.
+    if (isR2Configured()) {
+      try {
+        const r2 = getR2Client();
+        let continuationToken: string | undefined;
+        do {
+          const listed = await r2.send(
+            new ListObjectsV2Command({
+              Bucket: r2Bucket(),
+              Prefix: `videos/${userId}/`,
+              ContinuationToken: continuationToken,
+            })
+          );
+          await Promise.all(
+            (listed.Contents ?? []).map((obj) =>
+              r2.send(new DeleteObjectCommand({ Bucket: r2Bucket(), Key: obj.Key! }))
+            )
+          );
+          continuationToken = listed.NextContinuationToken;
+        } while (continuationToken);
+      } catch (err) {
+        console.error('R2 user cleanup failed (continuing with DB delete):', err);
+      }
+    }
+    await prisma.user.delete({ where: { id: userId } });
+    res.json({ ok: true });
+  }),
+];
+
+export const listVideos = [
+  ...adminOnly,
+  asyncHandler(async (req: Request, res: Response) => {
+    const { page, limit, skip } = parsePageParams(req.query);
+    const q = String(req.query.q ?? '').trim();
+    const where = q ? { title: { contains: q, mode: 'insensitive' as const } } : {};
+    const [videos, total] = await Promise.all([
+      prisma.video.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+        include: { user: { select: { id: true, username: true, name: true, avatarUrl: true } } },
+      }),
+      prisma.video.count({ where }),
+    ]);
+    res.json({
+      items: videos.map(toSafeVideo),
+      pagination: { page, limit, total, hasMore: skip + videos.length < total },
+    });
+  }),
+];
+
+export const deleteVideo = [
+  ...adminOnly,
+  asyncHandler(async (req: Request, res: Response) => {
+    await removeVideoAsAdmin(String(req.params.id));
+    res.json({ ok: true });
+  }),
+];
+
+export const listComments = [
+  ...adminOnly,
+  asyncHandler(async (req: Request, res: Response) => {
+    const { page, limit, skip } = parsePageParams(req.query);
+    const [comments, total] = await Promise.all([
+      prisma.comment.findMany({
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+        include: {
+          user: { select: { id: true, username: true, name: true } },
+          video: { select: { id: true, title: true } },
+        },
+      }),
+      prisma.comment.count(),
+    ]);
+    res.json({
+      items: comments,
+      pagination: { page, limit, total, hasMore: skip + comments.length < total },
+    });
+  }),
+];
+
+export const deleteComment = [
+  ...adminOnly,
+  asyncHandler(async (req: Request, res: Response) => {
+    const comment = await prisma.comment.findUnique({ where: { id: String(req.params.id) } });
+    if (!comment) throw new ApiError(404, 'Comment not found');
+    await prisma.$transaction([
+      prisma.comment.delete({ where: { id: comment.id } }),
+      prisma.video.update({
+        where: { id: comment.videoId },
+        data: { commentsCount: { decrement: 1 } },
+      }),
+    ]);
+    res.json({ ok: true });
+  }),
+];
+
+export const listReports = [
+  ...adminOnly,
+  asyncHandler(async (req: Request, res: Response) => {
+    const status = (req.query.status as ReportStatus | undefined) ?? 'OPEN';
+    const reports = await prisma.report.findMany({
+      where: { status },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+      include: {
+        reporter: { select: { id: true, username: true, name: true } },
+        video: {
+          select: {
+            id: true,
+            title: true,
+            thumbnailUrl: true,
+            user: { select: { id: true, username: true, name: true } },
+          },
+        },
+      },
+    });
+    res.json({ items: reports });
+  }),
+];
+
+export const resolveReport = [
+  ...adminOnly,
+  validateBody(z.object({ action: z.enum(['RESOLVED', 'DISMISSED']) })),
+  asyncHandler(async (req: Request, res: Response) => {
+    const { action } = req.body as { action: 'RESOLVED' | 'DISMISSED' };
+    const report = await prisma.report.update({
+      where: { id: String(req.params.id) },
+      data: { status: action },
+    });
+    res.json({ report });
+  }),
+];
+
+export const listTags = [
+  ...adminOnly,
+  asyncHandler(async (_req: Request, res: Response) => {
+    const rows = await prisma.$queryRaw<{ tag: string; count: bigint }[]>`
+      SELECT tag, COUNT(*) AS count
+      FROM "Video", unnest("tags") AS tag
+      GROUP BY tag
+      ORDER BY count DESC
+      LIMIT 100
+    `;
+    res.json({ items: rows.map((r) => ({ tag: r.tag, count: Number(r.count) })) });
+  }),
+];
