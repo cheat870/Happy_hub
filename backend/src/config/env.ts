@@ -24,7 +24,10 @@ const envSchema = z.object({
   FRONTEND_URL: sanitizeUrl('http://localhost:5173'),
   BACKEND_URL: sanitizeUrl('http://localhost:4000'),
   GOOGLE_CLIENT_ID: z.string().optional(),
-  GOOGLE_CLIENT_SECRET: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z
+    .string()
+    .optional()
+    .transform((val) => val || process.env.GOOGLE_CLIENT_SE || undefined),
   GOOGLE_CALLBACK_URL: z.string().optional(),
   CLOUDFLARE_ACCOUNT_ID: z.string().optional(),
   CLOUDFLARE_R2_ACCESS_KEY_ID: z.string().optional(),
