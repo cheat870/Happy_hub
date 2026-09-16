@@ -37,10 +37,18 @@ export function usePagedList<T>(path: string, params: Record<string, unknown> = 
     setLoading(true);
     loadPage(1)
       .then((data) => {
-        setItems(data.items);
-        setHasMore(data.pagination?.hasMore ?? false);
+        if (data && typeof data === 'object' && Array.isArray(data.items)) {
+          setItems(data.items);
+          setHasMore(Boolean(data.pagination?.hasMore));
+        } else {
+          setItems([]);
+          setHasMore(false);
+        }
       })
-      .catch((err) => setError(err.message ?? 'Failed to load'))
+      .catch((err) => {
+        setError(err.message ?? 'Failed to load');
+        setItems([]);
+      })
       .finally(() => setLoading(false));
   }, [loadPage]);
 
@@ -55,8 +63,12 @@ export function usePagedList<T>(path: string, params: Record<string, unknown> = 
     loadPage(next)
       .then((data) => {
         pageRef.current = next;
-        setItems((prev) => [...prev, ...data.items]);
-        setHasMore(data.pagination?.hasMore ?? false);
+        if (data && typeof data === 'object' && Array.isArray(data.items)) {
+          setItems((prev) => [...prev, ...data.items]);
+          setHasMore(Boolean(data.pagination?.hasMore));
+        } else {
+          setHasMore(false);
+        }
       })
       .catch(() => setHasMore(false))
       .finally(() => setLoadingMore(false));
