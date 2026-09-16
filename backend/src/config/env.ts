@@ -1,14 +1,28 @@
 import 'dotenv/config';
 import { z } from 'zod';
 
+const sanitizeUrl = (fallback: string) =>
+  z
+    .string()
+    .optional()
+    .transform((val) => {
+      if (!val || val.trim() === '') return fallback;
+      let trimmed = val.trim().replace(/\/+$/, '');
+      if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://')) {
+        trimmed = `https://${trimmed}`;
+      }
+      return trimmed;
+    })
+    .pipe(z.string().url());
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters long'),
   JWT_EXPIRES_IN: z.string().default('7d'),
-  FRONTEND_URL: z.string().url().transform((val) => val.replace(/\/+$/, '')).default('http://localhost:5173'),
-  BACKEND_URL: z.string().url().default('http://localhost:4000'),
+  FRONTEND_URL: sanitizeUrl('http://localhost:5173'),
+  BACKEND_URL: sanitizeUrl('http://localhost:4000'),
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
   GOOGLE_CALLBACK_URL: z.string().optional(),
