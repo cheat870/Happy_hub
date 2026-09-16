@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { api } from '../services/api';
@@ -165,7 +165,7 @@ function BottomNav() {
   const { user } = useAuth();
   const unread = useUnreadCount(Boolean(user));
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-40 flex border-t border-zinc-200 bg-white/95 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/95 sm:hidden">
+    <nav className="fixed bottom-0 left-0 right-0 z-40 flex border-t border-pink-200 bg-pink-50/95 backdrop-blur dark:border-pink-900 dark:bg-pink-950/95 sm:hidden">
       {NAV_ITEMS.map((item) => (
         <NavLink
           key={item.to}
@@ -193,15 +193,21 @@ function BottomNav() {
 export function AppLayout(): ReactNode {
   const { user } = useAuth();
   const { theme, toggle } = useTheme();
+  const location = useLocation();
   const unread = useUnreadCount(Boolean(user));
+  const isAuthRoute = ['/login', '/register', '/forgot-password', '/reset-password'].includes(location.pathname);
+
+  if (isAuthRoute) {
+    return <Outlet />;
+  }
 
   return (
-    <div className="min-h-screen">
-      <header className="sticky top-0 z-40 border-b border-zinc-200 bg-white/95 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/95">
+    <div className="min-h-screen bg-pink-50 dark:bg-pink-950">
+      <header className="sticky top-0 z-40 border-b border-pink-200 bg-pink-50/95 backdrop-blur dark:border-pink-900 dark:bg-pink-950/95">
         <div className="mx-auto flex h-14 max-w-[1600px] items-center gap-3 px-4">
           <Link to="/" className="flex shrink-0 items-center gap-2">
             <img src="/play.svg" alt="" className="h-8 w-8 rounded-lg" />
-            <span className="hidden text-lg font-bold tracking-tight md:inline">VideoHub</span>
+            <span className="hidden text-lg font-bold tracking-tight md:inline">HappyHub</span>
           </Link>
           <SearchBar />
           <div className="ml-auto flex shrink-0 items-center gap-1.5">

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { AuthCard, AuthInput, AuthSubmit, Divider, GoogleButton } from '../components/AuthCard';
+import { AuthCard, AuthInput, AuthPasswordInput, AuthSubmit, Divider, GoogleButton, SocialButton } from '../components/AuthCard';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { errMessage } from '../services/api';
@@ -31,43 +31,47 @@ export function LoginPage() {
 
   return (
     <AuthCard
-      title="Sign in"
-      subtitle="Welcome back to VideoHub"
+      mode="login"
+      title="Welcome Back"
       footer={
         <>
           New here?{' '}
-          <Link to="/register" className="text-brand-600 hover:underline dark:text-brand-400">
+          <Link to="/register">
             Create an account
           </Link>
         </>
       }
     >
-      <GoogleButton label="Continue with Google" />
-      <Divider label="or with email" />
-      <form onSubmit={submit} className="space-y-3">
+      <form onSubmit={submit} className="mx-auto max-w-[560px] space-y-6">
         <AuthInput
+          icon="email"
           type="email"
-          placeholder="Email"
+          placeholder="Email Address"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
           autoComplete="email"
         />
-        <AuthInput
-          type="password"
+        <AuthPasswordInput
           placeholder="Password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required
           autoComplete="current-password"
         />
-        <div className="text-right">
-          <Link to="/forgot-password" className="text-xs text-brand-600 hover:underline dark:text-brand-400">
+        <div className="-mt-3 text-right">
+          <Link to="/forgot-password" className="text-sm font-semibold text-pink-200 hover:text-pink-100">
             Forgot password?
           </Link>
         </div>
-        <AuthSubmit busy={busy}>Sign in</AuthSubmit>
+        <AuthSubmit busy={busy}>Login</AuthSubmit>
       </form>
+      <Divider label="OR" />
+      <div className="mx-auto flex max-w-[560px] gap-5">
+        <GoogleButton label="Continue with Google" />
+        <SocialButton provider="facebook" label="Continue with Facebook" />
+        <SocialButton provider="apple" label="Continue with Apple" />
+      </div>
     </AuthCard>
   );
 }

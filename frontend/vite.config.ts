@@ -10,7 +10,7 @@ export default defineConfig({
       // Dev proxy: browser talks to localhost:5173 only, so auth cookies stay
       // same-origin and CORS is a production concern only.
       '/api': {
-        target: 'http://localhost:4000',
+        target: 'http://localhost:4100',
         changeOrigin: true,
       },
     },

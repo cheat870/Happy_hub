@@ -119,10 +119,11 @@ export const googleStart = asyncHandler(async (_req: Request, res: Response) => 
     throw new ApiError(503, 'Google login is not configured on this server');
   }
   const state = crypto.randomBytes(16).toString('hex');
+  const isProd = env.NODE_ENV === 'production';
   res.cookie('oauth_state', state, {
     httpOnly: true,
-    sameSite: 'lax',
-    secure: env.NODE_ENV === 'production',
+    sameSite: isProd ? 'none' : 'lax',
+    secure: isProd,
     maxAge: 10 * 60 * 1000,
     path: '/',
   });
@@ -135,7 +136,13 @@ export const googleCallback = asyncHandler(async (req: Request, res: Response) =
   if (!code || !state || state !== req.cookies?.oauth_state) {
     throw new ApiError(400, 'Invalid Google login attempt');
   }
-  res.clearCookie('oauth_state', { path: '/' });
+  const isProd = env.NODE_ENV === 'production';
+  res.clearCookie('oauth_state', {
+    httpOnly: true,
+    sameSite: isProd ? 'none' : 'lax',
+    secure: isProd,
+    path: '/',
+  });
 
   const profile = await fetchGoogleUser(code);
   if (!profile.email) throw new ApiError(400, 'Google did not return an email address');
