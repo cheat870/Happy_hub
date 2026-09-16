@@ -26,6 +26,7 @@ const envSchema = z.object({
   SMTP_FROM: z.string().default('VideoHub <no-reply@videohub.app>'),
 });
 
+let parsedEnv: z.infer<typeof envSchema>;
 const parsed = envSchema.safeParse(process.env);
 
 if (!parsed.success) {
@@ -35,9 +36,12 @@ if (!parsed.success) {
     console.error(`  - ${issue.path.join('.')}: ${issue.message}`);
   }
   process.exit(1);
+  throw new Error('Invalid environment configuration');
+} else {
+  parsedEnv = parsed.data;
 }
 
-export const env = parsed.data;
+export const env = parsedEnv;
 
 export function isR2Configured(): boolean {
   return Boolean(

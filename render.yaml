@@ -1,9 +1,9 @@
-﻿services:
+services:
   - type: web
     name: videohub-backend
     env: node
     rootDir: backend
-    buildCommand: npm install && npx prisma generate && npm run build && npx prisma migrate deploy
+    buildCommand: npm install --include=dev && npx prisma generate && npm run build && npx prisma migrate deploy
     startCommand: npm start
     plan: free
     autoDeploy: true
