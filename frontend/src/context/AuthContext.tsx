@@ -63,7 +63,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Full-page redirect so the browser hits the backend OAuth endpoint directly
   // (it sets the httpOnly session cookie and bounces back to the frontend).
   const signInWithGoogle = useCallback(() => {
-    const base = (import.meta.env.VITE_API_URL as string | undefined) || '/api';
+    const base = (import.meta.env.VITE_API_URL as string | undefined) || 'https://happy-hub-1tzq.onrender.com/api';
     window.location.href = `${base}/auth/google`;
   }, []);
 

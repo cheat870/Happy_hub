@@ -1,7 +1,7 @@
 import axios, { AxiosError } from 'axios';
 
 export const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || '/api',
+  baseURL: import.meta.env.VITE_API_URL || 'https://happy-hub-1tzq.onrender.com/api',
   withCredentials: true,
   headers: { 'X-Requested-With': 'XMLHttpRequest' },
 });
@@ -9,9 +9,14 @@ export const api = axios.create({
 /** Extract a human-readable message from any API error. */
 export function errMessage(err: unknown, fallback = 'Something went wrong'): string {
   if (axios.isAxiosError(err)) {
-    const data = err.response?.data as { error?: string; message?: string } | undefined;
-    return data?.error ?? data?.message ?? fallback;
+    const data: any = err.response?.data;
+    if (typeof data === 'string' && data.length > 0 && !data.startsWith('<')) return data;
+    if (data?.error) return data.error;
+    if (data?.message) return data.message;
+    if (err.response?.status === 409) return 'An account with this email already exists';
+    if (err.message) return err.message;
   }
+  if (err instanceof Error) return err.message;
   return fallback;
 }
 
