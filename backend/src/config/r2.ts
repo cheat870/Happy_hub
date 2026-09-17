@@ -14,7 +14,7 @@ export function getR2Client(): S3Client {
   if (!client) {
     client = new S3Client({
       region: 'auto',
-      endpoint: `https://${env.CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorages.com`,
+      endpoint: `https://${env.CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com`,
       credentials: {
         accessKeyId: env.CLOUDFLARE_R2_ACCESS_KEY_ID!,
         secretAccessKey: env.CLOUDFLARE_R2_SECRET_ACCESS_KEY!,
