@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import axios from 'axios';
 import { api, errMessage } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -107,7 +108,7 @@ export function UploadPage() {
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
-    await api.put(uploadUrl, f, {
+    await axios.put(uploadUrl, f, {
       headers: { 'Content-Type': f.type },
       onUploadProgress: (e) => {
         if (e.total) onProgress(Math.round((e.loaded / e.total) * 100));

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import axios from 'axios';
 import { api, errMessage } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import { EmptyState, Spinner } from '../components/ui';
@@ -86,7 +87,7 @@ export function VideoEditPage() {
           fileType: newThumbRef.current.type,
           fileSize: newThumbRef.current.size,
         });
-        await api.put(data.uploadUrl, newThumbRef.current, {
+        await axios.put(data.uploadUrl, newThumbRef.current, {
           headers: { 'Content-Type': newThumbRef.current.type },
           onUploadProgress: (e) => {
             if (e.total) setProgress(Math.round((e.loaded / e.total) * 100));

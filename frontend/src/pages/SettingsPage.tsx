@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import axios from 'axios';
 import { api, errMessage } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -53,7 +54,7 @@ export function SettingsPage() {
           fileType: newAvatarRef.current.type,
           fileSize: newAvatarRef.current.size,
         });
-        await api.put(data.uploadUrl, newAvatarRef.current, {
+        await axios.put(data.uploadUrl, newAvatarRef.current, {
           headers: { 'Content-Type': newAvatarRef.current.type },
         });
         avatarUrl = data.publicUrl;
