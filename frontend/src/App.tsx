@@ -18,6 +18,8 @@ import { SettingsPage } from './pages/SettingsPage';
 import { UploadPage } from './pages/UploadPage';
 import { VideoEditPage } from './pages/VideoEditPage';
 import { WatchPage } from './pages/WatchPage';
+import { PornhubExplorePage } from './pages/PornhubExplorePage';
+import { PornhubWatchPage } from './pages/PornhubWatchPage';
 
 export default function App() {
   return (
@@ -26,6 +28,8 @@ export default function App() {
         <Route element={<AppLayout />}>
           <Route index element={<HomePage />} />
           <Route path="/explore" element={<ExplorePage />} />
+          <Route path="/pornhub" element={<PornhubExplorePage />} />
+          <Route path="/pornhub/watch/:id" element={<PornhubWatchPage />} />
           <Route path="/search" element={<SearchPage />} />
           <Route path="/watch/:id" element={<WatchPage />} />
           <Route path="/profile/:username" element={<ProfilePage />} />

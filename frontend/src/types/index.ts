@@ -113,3 +113,19 @@ export interface ReportItem {
     user: VideoUser;
   };
 }
+
+export interface PornhubVideo {
+  id: string;
+  title: string;
+  duration: string;
+  views: number;
+  rating: number;
+  ratingsCount: number;
+  thumbnailUrl: string;
+  url: string;
+  embedUrl: string;
+  publishDate?: string;
+  tags: string[];
+  categories: string[];
+  platform: 'pornhub';
+}

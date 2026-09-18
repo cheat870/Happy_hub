@@ -117,6 +117,7 @@ function UserMenu() {
 const NAV_ITEMS = [
   { to: '/', label: 'Home', icon: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1v-9.5z' },
   { to: '/explore', label: 'Explore', icon: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm5 10H7v-2l2-2V9l4-3 4 3v4l2 2v2z' },
+  { to: '/pornhub', label: 'Pornhub', badge: 'HOT', icon: 'M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z' },
   { to: '/upload', label: 'Upload', icon: 'M12 5v10m0-10 4 4m-4-4-4 4M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2' },
   { to: '/notifications', label: 'Alerts', icon: 'M12 3a6 6 0 0 0-6 6v3l-1.5 3h15L18 12V9a6 6 0 0 0-6-6zm-2 15a2 2 0 0 0 4 0' },
 ];
@@ -139,6 +140,11 @@ function SideNav({ className }: { className?: string }) {
             <path d={item.icon} strokeLinejoin="round" />
           </svg>
           {item.label}
+          {item.badge && (
+            <span className="ml-auto rounded bg-amber-500/20 px-1.5 py-0.2 text-[9px] font-black uppercase tracking-wider text-amber-600 dark:text-amber-400">
+              {item.badge}
+            </span>
+          )}
         </NavLink>
       ))}
       {user ? (

@@ -9,6 +9,7 @@ import * as search from '../controllers/search.controller';
 import * as notification from '../controllers/notification.controller';
 import * as dashboard from '../controllers/dashboard.controller';
 import * as admin from '../controllers/admin.controller';
+import * as pornhub from '../controllers/pornhub.controller';
 import { requireAuth } from '../middleware/auth';
 import { authLimiter, uploadLimiter } from '../middleware/rateLimiter';
 
@@ -56,6 +57,11 @@ router.delete('/comments/:id/like', comment.unlikeComment);
 
 // ---------- Search ----------
 router.get('/search', search.search);
+
+// ---------- Pornhub Integration ----------
+router.get('/pornhub/search', pornhub.searchPornhub);
+router.get('/pornhub/categories', pornhub.getCategories);
+router.get('/pornhub/videos/:id', pornhub.getVideoById);
 
 // ---------- Notifications ----------
 router.get('/notifications', notification.listNotifications);
