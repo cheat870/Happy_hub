@@ -15,7 +15,13 @@ export function VideoCard({ video }: { video: Video }) {
             className="h-full w-full object-cover transition duration-200 group-hover:scale-[1.02]"
           />
         ) : (
-          <video src={video.videoUrl} preload="metadata" muted className="h-full w-full object-cover" />
+          <video
+            src={`${video.videoUrl}#t=1.0`}
+            preload="metadata"
+            muted
+            playsInline
+            className="h-full w-full object-cover"
+          />
         )}
         {video.duration != null && video.duration > 0 && (
           <span className="absolute bottom-2 right-2 rounded bg-black/75 px-1.5 py-0.5 text-xs font-medium text-white">

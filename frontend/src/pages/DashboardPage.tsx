@@ -138,7 +138,13 @@ export function DashboardPage() {
                     {v.thumbnailUrl ? (
                       <img src={v.thumbnailUrl} alt="" className="h-full w-full object-cover" loading="lazy" />
                     ) : (
-                      <video src={v.videoUrl} preload="metadata" muted className="h-full w-full object-cover" />
+                      <video
+                        src={`${v.videoUrl}#t=1.0`}
+                        preload="metadata"
+                        muted
+                        playsInline
+                        className="h-full w-full object-cover"
+                      />
                     )}
                   </div>
                   <div className="min-w-0">
