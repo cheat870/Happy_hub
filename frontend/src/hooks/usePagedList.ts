@@ -74,5 +74,13 @@ export function usePagedList<T>(path: string, params: Record<string, unknown> = 
       .finally(() => setLoadingMore(false));
   }, [loadPage, hasMore, loadingMore]);
 
-  return { items, loading, loadingMore, error, hasMore, loadMore, reset };
+  const removeItem = useCallback((predicateOrId: string | ((item: T) => boolean)) => {
+    setItems((prev) =>
+      typeof predicateOrId === 'string'
+        ? prev.filter((item: any) => item.id !== predicateOrId)
+        : prev.filter((item) => !predicateOrId(item))
+    );
+  }, []);
+
+  return { items, loading, loadingMore, error, hasMore, loadMore, reset, removeItem };
 }

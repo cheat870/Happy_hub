@@ -19,7 +19,7 @@ export function PagedVideoGrid({
   emptyTitle: string;
   emptyMessage?: string;
 }) {
-  const { items, loading, loadingMore, error, hasMore, loadMore } = usePagedList<Video>(path, params);
+  const { items, loading, loadingMore, error, hasMore, loadMore, removeItem } = usePagedList<Video>(path, params);
   const sentinelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -43,7 +43,7 @@ export function PagedVideoGrid({
     <>
       <div className="grid grid-cols-1 gap-x-4 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {items.map((video) => (
-          <VideoCard key={video.id} video={video} />
+          <VideoCard key={video.id} video={video} onDelete={(id) => removeItem(id)} />
         ))}
         {loadingMore &&
           Array.from({ length: 4 }, (_, i) => <VideoCardSkeleton key={`s${i}`} />)}

@@ -5,6 +5,7 @@ import type { Prisma, Visibility } from '@prisma/client';
 import { DeleteObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3';
 import { prisma } from '../config/prisma';
 import { getR2Client, keyFromPublicUrl, r2Bucket } from '../config/r2';
+import { isR2Configured } from '../config/env';
 import { asyncHandler } from '../utils/asyncHandler';
 import { toSafeVideo, parsePageParams } from '../utils/serializers';
 import { ApiError } from '../middleware/error';
@@ -17,12 +18,17 @@ const VIDEO_INCLUDE = {
 
 /** Best-effort deletion of the media objects from R2; DB state is the source of truth. */
 async function deleteVideoFiles(video: { storageKey: string; thumbnailUrl: string | null }): Promise<void> {
+  if (!isR2Configured()) return;
   try {
-    const keys = [video.storageKey];
+    const keys: string[] = [];
+    if (!video.storageKey.startsWith('pornhub:') && !video.storageKey.startsWith('http')) {
+      keys.push(video.storageKey);
+    }
     if (video.thumbnailUrl) {
       const thumbKey = keyFromPublicUrl(video.thumbnailUrl);
       if (thumbKey) keys.push(thumbKey);
     }
+    if (keys.length === 0) return;
     const r2 = getR2Client();
     await Promise.all(
       keys.map((key) => r2.send(new DeleteObjectCommand({ Bucket: r2Bucket(), Key: key })))

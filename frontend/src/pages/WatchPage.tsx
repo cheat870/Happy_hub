@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Avatar } from '../components/Avatar';
 import { CommentSection } from '../components/CommentSection';
 import { VideoCard } from '../components/VideoCard';
-import { EmptyState, Spinner, TagChip } from '../components/ui';
+import { ConfirmDialog, EmptyState, Spinner, TagChip } from '../components/ui';
 import { api, errMessage } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -12,6 +12,7 @@ import { formatBytes, formatCount, timeAgo } from '../utils/format';
 
 export function WatchPage() {
   const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
   const { user } = useAuth();
   const { toast } = useToast();
   const [video, setVideo] = useState<Video | null>(null);
@@ -23,6 +24,8 @@ export function WatchPage() {
   const [followBusy, setFollowBusy] = useState(false);
   const [descOpen, setDescOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [deleteBusy, setDeleteBusy] = useState(false);
   const viewRecorded = useRef(false);
 
   useEffect(() => {
@@ -105,6 +108,22 @@ export function WatchPage() {
   if (!video) return <Spinner className="min-h-[50vh]" />;
 
   const isOwner = user?.id === video.userId;
+  const canDelete = Boolean(user && (user.id === video.userId || user.role === 'ADMIN'));
+
+  const handleDeleteVideo = async () => {
+    if (!video) return;
+    setDeleteBusy(true);
+    try {
+      await api.delete(`/videos/${video.id}`);
+      toast('Video deleted successfully', 'success');
+      setDeleteConfirmOpen(false);
+      navigate('/', { replace: true });
+    } catch (err) {
+      toast(errMessage(err, 'Failed to delete video'), 'error');
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-6 lg:flex-row">
@@ -174,6 +193,18 @@ export function WatchPage() {
               </svg>
               Share
             </button>
+            {canDelete && (
+              <button
+                onClick={() => setDeleteConfirmOpen(true)}
+                className="flex items-center gap-1.5 rounded-full bg-rose-50 px-3.5 py-1.5 text-sm font-semibold text-rose-600 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-400 dark:hover:bg-rose-900/60"
+                title="Delete video"
+              >
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                Delete
+              </button>
+            )}
             {user && !isOwner && (
               <button
                 onClick={() => setReportOpen(true)}
@@ -232,6 +263,16 @@ export function WatchPage() {
         videoId={video.id}
         open={reportOpen}
         onClose={() => setReportOpen(false)}
+      />
+
+      <ConfirmDialog
+        open={deleteConfirmOpen}
+        onClose={() => setDeleteConfirmOpen(false)}
+        onConfirm={handleDeleteVideo}
+        busy={deleteBusy}
+        title="Delete video?"
+        message={`"${video.title}" will be permanently deleted. This action cannot be undone.`}
+        confirmLabel="Delete"
       />
     </div>
   );
