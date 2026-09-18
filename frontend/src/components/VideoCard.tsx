@@ -8,14 +8,23 @@ import { useToast } from '../context/ToastContext';
 import { api, errMessage } from '../services/api';
 import { ConfirmDialog } from './ui';
 
-export function VideoCard({ video, onDelete }: { video: Video; onDelete?: (id: string) => void }) {
+export function VideoCard({
+  video,
+  onDelete,
+  forceCanDelete,
+}: {
+  video: Video;
+  onDelete?: (id: string) => void;
+  forceCanDelete?: boolean;
+}) {
   const { user } = useAuth();
   const { toast } = useToast();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const canDelete = Boolean(
-    user && (user.id === video.userId || user.id === video.user?.id || user.role === 'ADMIN')
+    forceCanDelete ||
+      (user && (user.id === video.userId || user.id === video.user?.id || user.role === 'ADMIN'))
   );
 
   const handleDelete = async () => {
@@ -34,8 +43,8 @@ export function VideoCard({ video, onDelete }: { video: Video; onDelete?: (id: s
 
   return (
     <div className="group relative block">
-      <Link to={`/watch/${video.id}`} className="block">
-        <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-zinc-100 dark:bg-zinc-800">
+      <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-zinc-100 dark:bg-zinc-800">
+        <Link to={`/watch/${video.id}`} className="block h-full w-full">
           {video.thumbnailUrl ? (
             <img
               src={video.thumbnailUrl}
@@ -52,13 +61,31 @@ export function VideoCard({ video, onDelete }: { video: Video; onDelete?: (id: s
               className="h-full w-full object-cover"
             />
           )}
-          {video.duration != null && video.duration > 0 && (
-            <span className="absolute bottom-2 right-2 rounded bg-black/75 px-1.5 py-0.5 text-xs font-medium text-white">
-              {formatDuration(video.duration)}
-            </span>
-          )}
-        </div>
-      </Link>
+        </Link>
+        {video.duration != null && video.duration > 0 && (
+          <span className="pointer-events-none absolute bottom-2 right-2 rounded bg-black/75 px-1.5 py-0.5 text-xs font-medium text-white">
+            {formatDuration(video.duration)}
+          </span>
+        )}
+        {canDelete && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setConfirmOpen(true);
+            }}
+            className="absolute top-2 right-2 z-20 flex items-center gap-1 rounded-lg bg-red-600 px-2.5 py-1 text-xs font-bold text-white shadow-xl backdrop-blur transition hover:bg-red-700 active:scale-95"
+            title="Delete video"
+            aria-label="Delete video"
+          >
+            <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.5">
+              <path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <span>Delete</span>
+          </button>
+        )}
+      </div>
       <div className="mt-3 flex gap-3">
         {video.user && (
           <Link to={`/profile/${video.user.username}`} className="shrink-0">
@@ -83,11 +110,11 @@ export function VideoCard({ video, onDelete }: { video: Video; onDelete?: (id: s
             <button
               type="button"
               onClick={() => setConfirmOpen(true)}
-              className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-red-500/15 text-red-500 transition hover:bg-red-500 hover:text-white dark:bg-red-500/20 dark:text-red-400"
               title="Delete video"
               aria-label="Delete video"
             >
-              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2">
                 <path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </button>
