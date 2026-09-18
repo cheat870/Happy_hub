@@ -72,8 +72,8 @@ export const register = [
       const user = await prisma.user.create({
         data: { email: email.toLowerCase(), passwordHash, name, username: finalUsername },
       });
-      issueSession(res, user);
-      res.status(201).json({ user: toSafeUser(user, { includeEmail: true }) });
+      const token = issueSession(res, user);
+      res.status(201).json({ user: toSafeUser(user, { includeEmail: true }), token });
     } catch (err: unknown) {
       if (typeof err === 'object' && err !== null && (err as { code?: string }).code === 'P2002') {
         const target = (err as { meta?: { target?: string[] } }).meta?.target ?? [];
@@ -95,8 +95,8 @@ export const login = [
     const ok = await verifyPassword(password, hash);
     if (!user || !ok) throw new ApiError(401, 'Invalid email or password');
     if (user.banned) throw new ApiError(403, 'This account has been banned');
-    issueSession(res, user);
-    res.json({ user: toSafeUser(user, { includeEmail: true }) });
+    const token = issueSession(res, user);
+    res.json({ user: toSafeUser(user, { includeEmail: true }), token });
   }),
 ];
 
@@ -167,8 +167,8 @@ export const googleCallback = asyncHandler(async (req: Request, res: Response) =
   }
   if (user.banned) throw new ApiError(403, 'This account has been banned');
 
-  issueSession(res, user);
-  res.redirect(`${env.FRONTEND_URL.replace(/\/+$/, '')}/?signedIn=1`);
+  const token = issueSession(res, user);
+  res.redirect(`${env.FRONTEND_URL.replace(/\/+$/, '')}/?signedIn=1&token=${encodeURIComponent(token)}`);
 });
 
 // ---------------- Password reset ----------------

@@ -6,6 +6,15 @@ export const api = axios.create({
   headers: { 'X-Requested-With': 'XMLHttpRequest' },
 });
 
+// Attach Bearer token for cross-origin / iframe / Safari / Telegram Mini App environments
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('vh_token');
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
 /** Extract a human-readable message from any API error. */
 export function errMessage(err: unknown, fallback = 'Something went wrong'): string {
   if (axios.isAxiosError(err)) {

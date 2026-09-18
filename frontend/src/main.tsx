@@ -8,6 +8,11 @@ import { ToastProvider } from './context/ToastContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import './index.css';
 
+try {
+  (window as any).Telegram?.WebApp?.ready?.();
+  (window as any).Telegram?.WebApp?.expand?.();
+} catch {}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>

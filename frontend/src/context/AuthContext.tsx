@@ -27,6 +27,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    // 1. Check if token arrived via URL parameters (e.g. from Google OAuth callback)
+    const params = new URLSearchParams(window.location.search);
+    const urlToken = params.get('token');
+    if (urlToken) {
+      localStorage.setItem('vh_token', urlToken);
+      // Clean query parameter from browser address bar
+      const url = new URL(window.location.href);
+      url.searchParams.delete('token');
+      url.searchParams.delete('signedIn');
+      window.history.replaceState({}, document.title, url.pathname + (url.search ? url.search : '') + url.hash);
+    }
+
+    // 2. Fetch authenticated profile
     api
       .get('/auth/me')
       .then((res) => {
@@ -42,6 +55,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (email: string, password: string) => {
     const res = await api.post('/auth/login', { email, password });
+    if (res.data?.token) {
+      localStorage.setItem('vh_token', res.data.token);
+    }
     setUser(res.data.user);
     return res.data.user as SafeUser;
   }, []);
@@ -49,6 +65,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const register = useCallback(
     async (input: { email: string; password: string; name: string; username?: string }) => {
       const res = await api.post('/auth/register', input);
+      if (res.data?.token) {
+        localStorage.setItem('vh_token', res.data.token);
+      }
       setUser(res.data.user);
       return res.data.user as SafeUser;
     },
@@ -56,15 +75,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const logout = useCallback(async () => {
-    await api.post('/auth/logout');
-    setUser(null);
+    try {
+      await api.post('/auth/logout');
+    } finally {
+      localStorage.removeItem('vh_token');
+      setUser(null);
+    }
   }, []);
 
-  // Full-page redirect so the browser hits the backend OAuth endpoint directly
-  // (it sets the httpOnly session cookie and bounces back to the frontend).
+  // Full-page redirect for Google OAuth.
+  // In Telegram Mini App, uses Telegram.WebApp.openLink so Google doesn't fail on embedded webview passkeys.
   const signInWithGoogle = useCallback(() => {
     const base = (import.meta.env.VITE_API_URL as string | undefined) || 'https://happy-hub-1tzq.onrender.com/api';
-    window.location.href = `${base}/auth/google`;
+    const targetUrl = `${base}/auth/google`;
+
+    const tg = (window as any).Telegram?.WebApp;
+    if (tg && typeof tg.openLink === 'function') {
+      tg.openLink(targetUrl);
+      return;
+    }
+
+    window.location.href = targetUrl;
   }, []);
 
   const value = useMemo(
