@@ -10,7 +10,7 @@ import { toSafeUser } from '../utils/serializers';
 import { ApiError } from '../middleware/error';
 import { clearAuthCookie, requireAuth, setAuthCookie } from '../middleware/auth';
 import { validateBody } from '../middleware/validate';
-import { fetchGoogleUser, googleAuthUrl } from '../services/google.service';
+import { fetchGoogleUser, googleAuthUrl, generateOAuthState, verifyOAuthState } from '../services/google.service';
 import { sendPasswordResetEmail } from '../services/email.service';
 
 const usernameSchema = z
@@ -118,24 +118,34 @@ export const googleStart = asyncHandler(async (_req: Request, res: Response) => 
   if (!isGoogleConfigured()) {
     throw new ApiError(503, 'Google login is not configured on this server');
   }
-  const state = crypto.randomBytes(16).toString('hex');
+  const state = generateOAuthState();
   const isProd = env.NODE_ENV === 'production';
   res.cookie('oauth_state', state, {
     httpOnly: true,
     sameSite: isProd ? 'none' : 'lax',
     secure: isProd,
-    maxAge: 10 * 60 * 1000,
+    maxAge: 15 * 60 * 1000,
     path: '/',
   });
   res.redirect(googleAuthUrl(state));
 });
 
 export const googleCallback = asyncHandler(async (req: Request, res: Response) => {
-  if (!isGoogleConfigured()) throw new ApiError(503, 'Google login is not configured on this server');
-  const { code, state } = req.query as { code?: string; state?: string };
-  if (!code || !state || state !== req.cookies?.oauth_state) {
-    throw new ApiError(400, 'Invalid Google login attempt');
+  const frontendUrl = env.FRONTEND_URL.replace(/\/+$/, '');
+  if (!isGoogleConfigured()) {
+    return res.redirect(`${frontendUrl}/login?error=${encodeURIComponent('Google login is not configured on this server')}`);
   }
+  const { code, state, error: oauthError } = req.query as { code?: string; state?: string; error?: string };
+  if (oauthError) {
+    return res.redirect(`${frontendUrl}/login?error=${encodeURIComponent(`Google error: ${oauthError}`)}`);
+  }
+
+  // Support both cookie-based verification AND HMAC stateless verification for mobile/Telegram in-app browsers
+  const isValidState = (state && state === req.cookies?.oauth_state) || (state ? verifyOAuthState(state) : false);
+  if (!code || !isValidState) {
+    return res.redirect(`${frontendUrl}/login?error=${encodeURIComponent('Invalid or expired Google login attempt. Please try again.')}`);
+  }
+
   const isProd = env.NODE_ENV === 'production';
   res.clearCookie('oauth_state', {
     httpOnly: true,
@@ -144,31 +154,39 @@ export const googleCallback = asyncHandler(async (req: Request, res: Response) =
     path: '/',
   });
 
-  const profile = await fetchGoogleUser(code);
-  if (!profile.email) throw new ApiError(400, 'Google did not return an email address');
+  try {
+    const profile = await fetchGoogleUser(code);
+    if (!profile.email) {
+      return res.redirect(`${frontendUrl}/login?error=${encodeURIComponent('Google did not return an email address')}`);
+    }
 
-  let user = await prisma.user.findFirst({
-    where: { OR: [{ googleId: profile.sub }, { email: profile.email.toLowerCase() }] },
-  });
-  if (!user) {
-    const username = await generateUsername(profile.email.split('@')[0]);
-    user = await prisma.user.create({
-      data: {
-        email: profile.email.toLowerCase(),
-        googleId: profile.sub,
-        name: profile.name || username,
-        username,
-        avatarUrl: profile.picture ?? null,
-      },
+    let user = await prisma.user.findFirst({
+      where: { OR: [{ googleId: profile.sub }, { email: profile.email.toLowerCase() }] },
     });
-  } else if (!user.googleId) {
-    // Existing email/password account: link the Google identity.
-    user = await prisma.user.update({ where: { id: user.id }, data: { googleId: profile.sub } });
-  }
-  if (user.banned) throw new ApiError(403, 'This account has been banned');
+    if (!user) {
+      const username = await generateUsername(profile.email.split('@')[0]);
+      user = await prisma.user.create({
+        data: {
+          email: profile.email.toLowerCase(),
+          googleId: profile.sub,
+          name: profile.name || username,
+          username,
+          avatarUrl: profile.picture ?? null,
+        },
+      });
+    } else if (!user.googleId) {
+      // Existing email/password account: link the Google identity.
+      user = await prisma.user.update({ where: { id: user.id }, data: { googleId: profile.sub } });
+    }
+    if (user.banned) {
+      return res.redirect(`${frontendUrl}/login?error=${encodeURIComponent('This account has been banned')}`);
+    }
 
-  const token = issueSession(res, user);
-  res.redirect(`${env.FRONTEND_URL.replace(/\/+$/, '')}/?signedIn=1&token=${encodeURIComponent(token)}`);
+    const token = issueSession(res, user);
+    return res.redirect(`${frontendUrl}/?signedIn=1&token=${encodeURIComponent(token)}`);
+  } catch (err: any) {
+    return res.redirect(`${frontendUrl}/login?error=${encodeURIComponent(err?.message || 'Failed to authenticate with Google')}`);
+  }
 });
 
 // ---------------- Password reset ----------------
