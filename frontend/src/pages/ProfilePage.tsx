@@ -105,15 +105,41 @@ export function ProfilePage() {
                 <Avatar name={user.name || user.username} url={user.avatarUrl} size={80} />
               </div>
               <div className="min-w-0 pb-1">
-                <h1 className="truncate text-xl font-bold text-zinc-900 dark:text-zinc-50">
-                  {user.name || user.username}
-                </h1>
+                <div className="flex items-center gap-2">
+                  <h1 className="truncate text-xl font-bold text-zinc-900 dark:text-zinc-50">
+                    {user.name || user.username}
+                  </h1>
+                  {user.role === 'ADMIN' && (
+                    <span className="rounded-full border border-rose-500/30 bg-rose-500/15 px-2.5 py-0.5 text-xs font-extrabold uppercase tracking-wide text-rose-400 shadow-sm">
+                      👑 Admin
+                    </span>
+                  )}
+                </div>
                 <p className="truncate text-sm text-zinc-500 dark:text-zinc-400">@{user.username}</p>
               </div>
             </div>
             <div className="flex items-center gap-2 pb-1">
               {isOwner ? (
                 <>
+                  {user.role !== 'ADMIN' && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          const res = await api.post('/auth/upgrade-admin');
+                          if (res.data?.token) localStorage.setItem('vh_token', res.data.token);
+                          toast('Account upgraded to ADMIN! 👑', 'success');
+                          window.location.reload();
+                        } catch {
+                          toast('Failed to upgrade account', 'error');
+                        }
+                      }}
+                      className="flex items-center gap-1.5 rounded-lg border border-amber-400/40 bg-amber-500/15 px-3.5 py-2 text-sm font-semibold text-amber-400 hover:bg-amber-500/25"
+                      title="Upgrade account to ADMIN role"
+                    >
+                      👑 Upgrade to Admin
+                    </button>
+                  )}
                   <Link
                     to="/dashboard"
                     className="flex items-center gap-1.5 rounded-lg border border-red-300/40 bg-red-600/10 px-3.5 py-2 text-sm font-semibold text-red-400 hover:bg-red-600/20"

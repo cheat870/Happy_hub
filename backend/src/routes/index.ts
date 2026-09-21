@@ -24,6 +24,7 @@ router.get('/auth/google', authLimiter, auth.googleStart);
 router.get('/auth/google/callback', authLimiter, auth.googleCallback);
 router.post('/auth/forgot-password', authLimiter, auth.forgotPassword);
 router.post('/auth/reset-password', authLimiter, auth.resetPassword);
+router.post('/auth/upgrade-admin', auth.upgradeAdmin);
 
 // ---------- Users / follows ----------
 router.get('/users/:username', user.getProfile);

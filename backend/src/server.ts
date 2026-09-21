@@ -7,6 +7,24 @@ import { isGoogleConfigured, isR2Configured } from './config/env';
 async function main() {
   await prisma.$connect();
 
+  try {
+    const res = await prisma.user.updateMany({
+      where: {
+        OR: [
+          { username: { in: ['sopheapsocheat4', 'admin'], mode: 'insensitive' } },
+          { email: { in: ['sopheapsocheat4@gmail.com'], mode: 'insensitive' } },
+        ],
+        role: { not: 'ADMIN' },
+      },
+      data: { role: 'ADMIN' },
+    });
+    if (res.count > 0) {
+      console.log(`[Admin Upgrade] Upgraded ${res.count} account(s) to ADMIN role.`);
+    }
+  } catch (err) {
+    console.error('Failed to run auto-admin update:', err);
+  }
+
   const app = createApp();
   app.listen(env.PORT, () => {
     console.log(`VideoHub API listening on http://localhost:${env.PORT}`);

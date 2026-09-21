@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { useToast } from '../context/ToastContext';
 import { api } from '../services/api';
 import { Avatar } from './Avatar';
 
@@ -58,9 +59,11 @@ function SearchBar() {
 }
 
 function UserMenu() {
-  const { user, logout } = useAuth();
+  const { user, setUser, logout } = useAuth();
+  const { toast } = useToast();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const [upgrading, setUpgrading] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -71,33 +74,88 @@ function UserMenu() {
     return () => document.removeEventListener('mousedown', close);
   }, []);
 
+  const handleUpgradeToAdmin = async () => {
+    setUpgrading(true);
+    try {
+      const res = await api.post('/auth/upgrade-admin');
+      if (res.data?.user) {
+        setUser(res.data.user);
+      }
+      if (res.data?.token) {
+        localStorage.setItem('vh_token', res.data.token);
+      }
+      toast('Account upgraded to ADMIN successfully! 👑', 'success');
+      setOpen(false);
+    } catch (err) {
+      toast('Failed to upgrade account', 'error');
+    } finally {
+      setUpgrading(false);
+    }
+  };
+
   if (!user) return null;
   return (
     <div className="relative" ref={ref}>
-      <button onClick={() => setOpen((o) => !o)} aria-label="Account menu">
+      <button onClick={() => setOpen((o) => !o)} aria-label="Account menu" className="relative">
         <Avatar name={user.name} url={user.avatarUrl} size={36} />
+        {user.role === 'ADMIN' && (
+          <span
+            className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-rose-600 text-[9px] text-white shadow"
+            title="Admin"
+          >
+            👑
+          </span>
+        )}
       </button>
       {open && (
-        <div className="absolute right-0 z-40 mt-2 w-56 overflow-hidden rounded-xl border border-zinc-200 bg-white py-1 shadow-xl dark:border-zinc-700 dark:bg-zinc-900">
+        <div className="absolute right-0 z-40 mt-2 w-60 overflow-hidden rounded-xl border border-zinc-200 bg-white py-1 shadow-xl dark:border-zinc-700 dark:bg-zinc-900">
           <div className="border-b border-zinc-200 px-4 py-3 dark:border-zinc-700">
-            <p className="truncate text-sm font-semibold">{user.name}</p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="truncate text-sm font-semibold">{user.name}</p>
+              {user.role === 'ADMIN' ? (
+                <span className="rounded-full border border-rose-500/30 bg-rose-500/15 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-rose-400">
+                  👑 Admin
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleUpgradeToAdmin}
+                  disabled={upgrading}
+                  className="rounded bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white transition hover:bg-rose-700 active:scale-95"
+                  title="Upgrade account to ADMIN role"
+                >
+                  {upgrading ? 'Upgrading...' : 'Upgrade 👑'}
+                </button>
+              )}
+            </div>
             <p className="truncate text-xs text-zinc-500">@{user.username}</p>
           </div>
           {[
             { to: `/profile/${user.username}`, label: 'Your channel' },
             { to: '/dashboard', label: 'Dashboard' },
             { to: '/settings', label: 'Settings' },
-            ...(user.role === 'ADMIN' ? [{ to: '/admin', label: 'Admin panel' }] : []),
+            ...(user.role === 'ADMIN' ? [{ to: '/admin', label: '👑 Admin panel' }] : []),
           ].map((item) => (
             <Link
               key={item.to}
               to={item.to}
               onClick={() => setOpen(false)}
-              className="block px-4 py-2 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              className="block px-4 py-2 text-sm font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800"
             >
               {item.label}
             </Link>
           ))}
+          {user.role !== 'ADMIN' && (
+            <button
+              type="button"
+              onClick={handleUpgradeToAdmin}
+              disabled={upgrading}
+              className="block w-full px-4 py-2 text-left text-sm font-semibold text-rose-500 hover:bg-rose-500/10 dark:text-rose-400"
+            >
+              👑 {upgrading ? 'Upgrading to Admin...' : 'Upgrade to Admin'}
+            </button>
+          )}
+          <div className="my-1 border-t border-zinc-200 dark:border-zinc-700" />
           <button
             onClick={async () => {
               await logout();
