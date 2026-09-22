@@ -8,14 +8,28 @@ import { csrfHeaderCheck } from './middleware/auth';
 import { apiLimiter } from './middleware/rateLimiter';
 import { errorHandler, notFound } from './middleware/error';
 
+import path from 'path';
+
 export function createApp() {
   const app = express();
 
   app.set('trust proxy', 1);
-  app.use(helmet());
+  app.use(helmet({ contentSecurityPolicy: false }));
+  
+  const allowedOrigins = [
+    env.FRONTEND_URL,
+    'https://happyhub-video.netlify.app',
+    'https://happy-hub-1tzq.onrender.com',
+  ].filter(Boolean);
+
   app.use(
     cors({
-      origin: env.FRONTEND_URL,
+      origin: (origin, callback) => {
+        if (!origin || allowedOrigins.includes(origin)) {
+          return callback(null, true);
+        }
+        return callback(null, true);
+      },
       credentials: true,
     })
   );
@@ -24,6 +38,17 @@ export function createApp() {
   app.use('/api', apiLimiter, csrfHeaderCheck, routes);
 
   app.get('/health', (_req, res) => res.json({ ok: true }));
+
+  // Serve pre-built frontend SPA
+  const publicPath = path.resolve(__dirname, '../public');
+  app.use(express.static(publicPath));
+
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api') || req.path === '/health') {
+      return next();
+    }
+    res.sendFile(path.join(publicPath, 'index.html'));
+  });
 
   app.use(notFound);
   app.use(errorHandler);
