@@ -158,6 +158,8 @@ export interface VipStatusResponse {
   plans: Record<VipPlanKey, { name: string; amount: number; durationDays: number | null }>;
   merchantName: string;
   bakongAccount: string;
+  accountNumber?: string;
+  bankName?: string;
 }
 
 export interface VipOrderResponse {
@@ -165,6 +167,8 @@ export interface VipOrderResponse {
   qrPayload: string;
   merchantName: string;
   bakongAccount: string;
+  accountNumber?: string;
+  bankName?: string;
   amount: number;
   currency: string;
   planName: string;

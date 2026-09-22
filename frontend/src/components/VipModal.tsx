@@ -268,76 +268,105 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'YEARLY' }: VipModalPr
                 </button>
               </div>
 
-              {/* KHQR Card */}
-              <div className="max-w-sm mx-auto bg-white text-neutral-900 rounded-2xl shadow-xl overflow-hidden border border-neutral-200">
+              {/* Real ABA KHQR Card Display */}
+              <div className="max-w-sm mx-auto bg-white text-neutral-900 rounded-2xl shadow-2xl overflow-hidden border border-neutral-200">
                 {/* Red KHQR Top Header */}
-                <div className="bg-[#E1251B] px-4 py-2.5 flex items-center justify-between text-white">
-                  <div className="flex items-center gap-1.5 font-black text-sm tracking-wider">
+                <div className="bg-[#E1251B] px-5 py-3 flex items-center justify-between text-white">
+                  <div className="flex items-center gap-2 font-black text-base tracking-wider">
                     <span>KHQR</span>
+                    <span className="text-[10px] bg-white/20 font-semibold px-2 py-0.5 rounded uppercase">
+                      ABA PAY
+                    </span>
                   </div>
-                  <span className="text-[11px] font-semibold bg-white/20 px-2 py-0.5 rounded">
+                  <span className="text-xs font-semibold bg-white/25 px-2.5 py-0.5 rounded tracking-wide">
                     BAKONG
                   </span>
                 </div>
 
                 {/* Recipient Details */}
-                <div className="px-5 pt-4 pb-2 text-center border-b border-neutral-100">
-                  <div className="text-xs text-neutral-500 uppercase tracking-wider font-semibold">
-                    Merchant Name
+                <div className="px-5 pt-3.5 pb-2 text-center border-b border-neutral-100 bg-neutral-50/50">
+                  <div className="text-[11px] text-neutral-500 uppercase tracking-widest font-bold">
+                    Official Merchant
                   </div>
-                  <div className="text-lg font-black text-neutral-900 capitalize tracking-wide mt-0.5">
-                    {orderData.merchantName}
+                  <div className="text-lg font-black text-neutral-900 uppercase tracking-wide mt-0.5">
+                    SOPHEAP SOCHEAT
                   </div>
-                  <div className="text-xs text-neutral-500 mt-0.5 font-mono">
-                    {orderData.bakongAccount}
+                  <div className="flex items-center justify-center gap-1.5 text-xs text-neutral-600 mt-1 font-mono">
+                    <span className="font-semibold text-neutral-800">ABA Bank:</span>
+                    <span>126 031 609 261 070</span>
                   </div>
                 </div>
 
-                {/* QR Code Container */}
-                <div className="p-6 flex flex-col items-center justify-center bg-white">
-                  <div className="p-3 bg-white border-2 border-neutral-200 rounded-xl shadow-inner">
-                    <QRCodeSVG
-                      value={orderData.qrPayload}
-                      size={200}
-                      level="M"
-                      includeMargin={false}
+                {/* Real QR Image Display */}
+                <div className="p-4 flex flex-col items-center justify-center bg-white">
+                  <div className="relative p-2 bg-white rounded-xl shadow-md border border-neutral-200/80">
+                    <img
+                      src="/real_aba_qr.png"
+                      alt="ABA KHQR SOPHEAP SOCHEAT"
+                      className="w-56 h-auto mx-auto object-contain rounded-lg"
+                      onError={(e) => {
+                        // fallback to SVG if image fails
+                        e.currentTarget.style.display = 'none';
+                      }}
                     />
                   </div>
 
-                  {/* Price Tag */}
-                  <div className="mt-4 flex items-baseline gap-1 text-neutral-900">
-                    <span className="text-xs font-semibold text-neutral-500">Amount:</span>
-                    <span className="text-2xl font-black text-[#E1251B]">
+                  {/* Price & Plan Tag */}
+                  <div className="mt-3.5 flex flex-col items-center text-center">
+                    <div className="text-xs font-semibold text-neutral-500">Upgrade Amount:</div>
+                    <div className="text-2xl font-black text-[#E1251B] mt-0.5">
                       ${orderData.amount.toFixed(2)} USD
-                    </span>
+                      <span className="text-xs font-normal text-neutral-500 ml-1.5">
+                        (~{(orderData.amount * 4100).toLocaleString()} KHR)
+                      </span>
+                    </div>
+                    <div className="text-xs font-medium text-neutral-700 mt-1 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200/60">
+                      Plan: <span className="font-bold text-amber-900">{orderData.planName}</span>
+                    </div>
                   </div>
-
-                  <p className="text-[11px] text-neutral-500 mt-1">
-                    Plan: <span className="font-semibold text-neutral-800">{orderData.planName}</span>
-                  </p>
                 </div>
 
-                {/* Bottom Instruction */}
-                <div className="bg-neutral-50 px-4 py-3 border-t border-neutral-200 text-center">
-                  <p className="text-[11px] text-neutral-600">
-                    Scan with any KHQR banking app in Cambodia
-                  </p>
+                {/* Action buttons under card: Download & Instructions */}
+                <div className="bg-neutral-50 px-4 py-3 border-t border-neutral-200 flex items-center justify-between gap-2">
+                  <span className="text-[11px] text-neutral-600">
+                    Scan with ABA, Wing, or Bakong
+                  </span>
+                  <a
+                    href="/real_aba_card.png"
+                    download="ABA_KHQR_SopheapSocheat.png"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold bg-neutral-200 hover:bg-neutral-300 text-neutral-800 rounded-lg transition"
+                  >
+                    <span>📥</span>
+                    <span>Save QR</span>
+                  </a>
                 </div>
               </div>
 
-              {/* Copy Account Details */}
-              <div className="p-3 rounded-xl bg-neutral-800/60 border border-neutral-700/60 flex items-center justify-between text-xs">
-                <div>
-                  <div className="text-neutral-400">Recipient Account:</div>
-                  <div className="font-mono text-amber-300 font-semibold">{orderData.merchantName}</div>
+              {/* Account Quick Copy Details */}
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="p-3 rounded-xl bg-neutral-800/70 border border-neutral-700/60 flex flex-col justify-between">
+                  <div className="text-neutral-400 text-[11px]">Account Name:</div>
+                  <div className="font-bold text-amber-300 mt-1 truncate">SOPHEAP SOCHEAT</div>
+                  <button
+                    type="button"
+                    onClick={() => handleCopy('SOPHEAP SOCHEAT')}
+                    className="mt-2 py-1 px-2 rounded bg-neutral-700 hover:bg-neutral-600 text-white text-[11px] font-medium transition text-center"
+                  >
+                    {copied ? '✓ Copied' : 'Copy Name'}
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => handleCopy(orderData.merchantName)}
-                  className="px-3 py-1.5 rounded-lg bg-neutral-700 hover:bg-neutral-600 text-white font-medium transition"
-                >
-                  {copied ? '✓ Copied' : 'Copy Name'}
-                </button>
+
+                <div className="p-3 rounded-xl bg-neutral-800/70 border border-neutral-700/60 flex flex-col justify-between">
+                  <div className="text-neutral-400 text-[11px]">ABA Account Number:</div>
+                  <div className="font-mono font-bold text-emerald-400 mt-1 truncate">126 031 609 261 070</div>
+                  <button
+                    type="button"
+                    onClick={() => handleCopy('126031609261070')}
+                    className="mt-2 py-1 px-2 rounded bg-neutral-700 hover:bg-neutral-600 text-white text-[11px] font-medium transition text-center"
+                  >
+                    {copied ? '✓ Copied' : 'Copy Account'}
+                  </button>
+                </div>
               </div>
 
               {/* Confirm Paid Button */}

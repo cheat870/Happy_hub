@@ -20,8 +20,10 @@ const createOrderSchema = z.object({
   plan: z.enum(['MONTHLY', 'YEARLY', 'LIFETIME']),
 });
 
-const MERCHANT_NAME = 'sopheapsocheat';
-const BAKONG_ACCOUNT = 'sopheapsocheat@aba';
+const MERCHANT_NAME = 'SOPHEAP SOCHEAT';
+const BAKONG_ACCOUNT = '126031609261070@aba';
+const ACCOUNT_NUMBER = '126 031 609 261 070';
+const BANK_NAME = 'ABA Bank';
 
 /** Create a new VIP upgrade order and return KHQR payload */
 export const createOrder = [
@@ -64,6 +66,8 @@ export const createOrder = [
       qrPayload,
       merchantName: MERCHANT_NAME,
       bakongAccount: BAKONG_ACCOUNT,
+      accountNumber: ACCOUNT_NUMBER,
+      bankName: BANK_NAME,
       amount: planConfig.amount,
       currency: 'USD',
       planName: planConfig.name,
@@ -163,6 +167,8 @@ export const getStatus = [
       plans: VIP_PLANS,
       merchantName: MERCHANT_NAME,
       bakongAccount: BAKONG_ACCOUNT,
+      accountNumber: ACCOUNT_NUMBER,
+      bankName: BANK_NAME,
     });
   }),
 ];
