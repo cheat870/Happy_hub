@@ -5,6 +5,8 @@ export interface SafeUser {
   avatarUrl: string | null;
   bio: string;
   role: 'USER' | 'ADMIN';
+  isVip?: boolean;
+  vipExpiresAt?: string | null;
   createdAt: string;
   email?: string;
 }
@@ -14,6 +16,8 @@ export interface VideoUser {
   username: string;
   name: string;
   avatarUrl: string | null;
+  role?: 'USER' | 'ADMIN';
+  isVip?: boolean;
 }
 
 export type Visibility = 'PUBLIC' | 'PRIVATE' | 'UNLISTED';
@@ -35,6 +39,8 @@ export interface Video {
   tags: string[];
   visibility: Visibility;
   status: VideoStatus;
+  isVipOnly?: boolean;
+  isLocked?: boolean;
   createdAt: string;
   updatedAt: string;
   user?: VideoUser & { bio?: string; followersCount?: number; isFollowing?: boolean };
@@ -128,4 +134,38 @@ export interface PornhubVideo {
   tags: string[];
   categories: string[];
   platform: 'pornhub';
+}
+
+export type VipPlanKey = 'MONTHLY' | 'YEARLY' | 'LIFETIME';
+
+export interface VipOrder {
+  id: string;
+  userId: string;
+  plan: VipPlanKey;
+  amount: number;
+  status: 'PENDING' | 'COMPLETED' | 'CANCELLED';
+  qrPayload?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface VipStatusResponse {
+  isVip: boolean;
+  isAdmin: boolean;
+  vipExpiresAt: string | null;
+  isLifetime: boolean;
+  orders: VipOrder[];
+  plans: Record<VipPlanKey, { name: string; amount: number; durationDays: number | null }>;
+  merchantName: string;
+  bakongAccount: string;
+}
+
+export interface VipOrderResponse {
+  order: VipOrder;
+  qrPayload: string;
+  merchantName: string;
+  bakongAccount: string;
+  amount: number;
+  currency: string;
+  planName: string;
 }

@@ -20,6 +20,7 @@ import { VideoEditPage } from './pages/VideoEditPage';
 import { WatchPage } from './pages/WatchPage';
 import { PornhubExplorePage } from './pages/PornhubExplorePage';
 import { PornhubWatchPage } from './pages/PornhubWatchPage';
+import { ShortsPage } from './pages/ShortsPage';
 
 export default function App() {
   return (
@@ -27,6 +28,7 @@ export default function App() {
       <Routes>
         <Route element={<AppLayout />}>
           <Route index element={<HomePage />} />
+          <Route path="/shorts" element={<ShortsPage />} />
           <Route path="/explore" element={<ExplorePage />} />
           <Route path="/pornhub" element={<PornhubExplorePage />} />
           <Route path="/pornhub/watch/:id" element={<PornhubWatchPage />} />

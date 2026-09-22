@@ -13,7 +13,9 @@ import type { SafeUser } from '../types';
 interface AuthContextValue {
   user: SafeUser | null;
   loading: boolean;
+  isVip: boolean;
   setUser: (user: SafeUser | null) => void;
+  refreshUser: () => Promise<SafeUser | null>;
   login: (email: string, password: string) => Promise<SafeUser>;
   register: (input: { email: string; password: string; name: string; username?: string }) => Promise<SafeUser>;
   logout: () => Promise<void>;
@@ -98,9 +100,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.location.href = targetUrl;
   }, []);
 
+  const refreshUser = useCallback(async () => {
+    try {
+      const res = await api.get('/auth/me');
+      if (res.data && typeof res.data === 'object' && 'user' in res.data) {
+        setUser(res.data.user);
+        return res.data.user as SafeUser;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const isVip = useMemo(() => {
+    if (!user) return false;
+    if (user.role === 'ADMIN') return true;
+    if (!user.isVip) return false;
+    if (!user.vipExpiresAt) return true;
+    return new Date(user.vipExpiresAt) > new Date();
+  }, [user]);
+
   const value = useMemo(
-    () => ({ user, loading, setUser, login, register, logout, signInWithGoogle }),
-    [user, loading, login, register, logout, signInWithGoogle]
+    () => ({ user, loading, isVip, setUser, refreshUser, login, register, logout, signInWithGoogle }),
+    [user, loading, isVip, refreshUser, login, register, logout, signInWithGoogle]
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

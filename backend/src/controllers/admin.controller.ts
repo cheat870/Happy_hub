@@ -87,6 +87,32 @@ export const setBanned = [
   }),
 ];
 
+export const toggleUserVip = [
+  ...adminOnly,
+  validateBody(z.object({ isVip: z.boolean(), days: z.number().int().positive().optional() })),
+  asyncHandler(async (req: Request, res: Response) => {
+    const { isVip, days } = req.body as { isVip: boolean; days?: number };
+    const userId = String(req.params.id);
+    const existing = await prisma.user.findUnique({ where: { id: userId } });
+    if (!existing) throw new ApiError(404, 'User not found');
+
+    const vipExpiresAt = isVip
+      ? (days ? new Date(Date.now() + days * 24 * 60 * 60 * 1000) : null)
+      : null;
+
+    const user = await prisma.user.update({
+      where: { id: userId },
+      data: { isVip, vipExpiresAt },
+    });
+
+    res.json({
+      user: toSafeUser(user, { includeEmail: true }),
+      isVip: user.isVip,
+      vipExpiresAt: user.vipExpiresAt,
+    });
+  }),
+];
+
 export const deleteUser = [
   ...adminOnly,
   asyncHandler(async (req: Request, res: Response) => {

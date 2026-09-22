@@ -1,0 +1,168 @@
+import type { Request, Response } from 'express';
+import { z } from 'zod';
+import { prisma } from '../config/prisma';
+import { asyncHandler } from '../utils/asyncHandler';
+import { ApiError } from '../middleware/error';
+import { requireAuth } from '../middleware/auth';
+import { validateBody } from '../middleware/validate';
+import { toSafeUser } from '../utils/serializers';
+import { generateKhqrPayload } from '../utils/khqr';
+import { signToken } from '../utils/jwt';
+import { setAuthCookie } from '../middleware/auth';
+
+const VIP_PLANS: Record<string, { name: string; amount: number; durationDays: number | null }> = {
+  MONTHLY: { name: 'VIP Monthly (1 Month)', amount: 1.0, durationDays: 30 },
+  YEARLY: { name: 'VIP Yearly (1 Year)', amount: 5.0, durationDays: 365 },
+  LIFETIME: { name: 'VIP Lifetime (Permanent)', amount: 10.0, durationDays: null },
+};
+
+const createOrderSchema = z.object({
+  plan: z.enum(['MONTHLY', 'YEARLY', 'LIFETIME']),
+});
+
+const MERCHANT_NAME = 'sopheapsocheat';
+const BAKONG_ACCOUNT = 'sopheapsocheat@aba';
+
+/** Create a new VIP upgrade order and return KHQR payload */
+export const createOrder = [
+  requireAuth,
+  validateBody(createOrderSchema),
+  asyncHandler(async (req: Request, res: Response) => {
+    const user = req.user!;
+    const { plan } = req.body as z.infer<typeof createOrderSchema>;
+    const planConfig = VIP_PLANS[plan];
+
+    if (!planConfig) {
+      throw new ApiError(400, 'Invalid VIP plan selected');
+    }
+
+    const order = await prisma.vipOrder.create({
+      data: {
+        userId: user.id,
+        plan,
+        amount: planConfig.amount,
+        status: 'PENDING',
+      },
+    });
+
+    const qrPayload = generateKhqrPayload({
+      bakongAccount: BAKONG_ACCOUNT,
+      merchantName: MERCHANT_NAME,
+      merchantCity: 'Phnom Penh',
+      amount: planConfig.amount,
+      currency: 'USD',
+      billNumber: order.id.slice(0, 16),
+    });
+
+    const updatedOrder = await prisma.vipOrder.update({
+      where: { id: order.id },
+      data: { qrPayload },
+    });
+
+    res.status(201).json({
+      order: updatedOrder,
+      qrPayload,
+      merchantName: MERCHANT_NAME,
+      bakongAccount: BAKONG_ACCOUNT,
+      amount: planConfig.amount,
+      currency: 'USD',
+      planName: planConfig.name,
+    });
+  }),
+];
+
+/** Confirm VIP payment and activate VIP membership */
+export const confirmOrder = [
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    const user = req.user!;
+    const orderId = req.params.id;
+
+    const order = await prisma.vipOrder.findUnique({
+      where: { id: orderId },
+    });
+
+    if (!order) {
+      throw new ApiError(404, 'VIP order not found');
+    }
+
+    if (order.userId !== user.id && user.role !== 'ADMIN') {
+      throw new ApiError(403, 'Forbidden');
+    }
+
+    if (order.status !== 'COMPLETED') {
+      await prisma.vipOrder.update({
+        where: { id: order.id },
+        data: { status: 'COMPLETED' },
+      });
+    }
+
+    // Calculate VIP expiration date
+    const planConfig = VIP_PLANS[order.plan] || VIP_PLANS.MONTHLY;
+    let newExpiresAt: Date | null = null;
+
+    if (planConfig.durationDays !== null) {
+      const baseDate =
+        user.isVip && user.vipExpiresAt && new Date(user.vipExpiresAt) > new Date()
+          ? new Date(user.vipExpiresAt)
+          : new Date();
+      newExpiresAt = new Date(baseDate.getTime() + planConfig.durationDays * 24 * 60 * 60 * 1000);
+    } else {
+      // Lifetime VIP
+      newExpiresAt = null;
+    }
+
+    const updatedUser = await prisma.user.update({
+      where: { id: order.userId },
+      data: {
+        isVip: true,
+        vipExpiresAt: newExpiresAt,
+      },
+    });
+
+    // Refresh cookie token if current logged-in user upgraded themselves
+    if (user.id === updatedUser.id) {
+      const token = signToken({ sub: updatedUser.id, role: updatedUser.role });
+      setAuthCookie(res, token);
+    }
+
+    res.json({
+      success: true,
+      message: 'VIP membership activated successfully! Welcome to HappyHub VIP 👑',
+      user: toSafeUser(updatedUser, { includeEmail: true }),
+      order: {
+        id: order.id,
+        status: 'COMPLETED',
+        plan: order.plan,
+      },
+    });
+  }),
+];
+
+/** Get current user's VIP status and active orders */
+export const getStatus = [
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    const user = req.user!;
+    const isVipActive =
+      user.role === 'ADMIN' ||
+      (Boolean(user.isVip) && (!user.vipExpiresAt || new Date(user.vipExpiresAt) > new Date()));
+
+    const orders = await prisma.vipOrder.findMany({
+      where: { userId: user.id },
+      orderBy: { createdAt: 'desc' },
+      take: 10,
+    });
+
+    res.json({
+      isVip: isVipActive,
+      isAdmin: user.role === 'ADMIN',
+      vipExpiresAt: user.vipExpiresAt,
+      isLifetime: user.role === 'ADMIN' || (user.isVip && !user.vipExpiresAt),
+      orders,
+      plans: VIP_PLANS,
+      merchantName: MERCHANT_NAME,
+      bakongAccount: BAKONG_ACCOUNT,
+    });
+  }),
+];

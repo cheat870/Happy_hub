@@ -80,6 +80,7 @@ const completeSchema = z.object({
   duration: z.number().int().positive().max(24 * 60 * 60).optional(),
   fileSize: z.number().int().positive().optional(),
   visibility: z.enum(['PUBLIC', 'PRIVATE', 'UNLISTED']).default('PUBLIC'),
+  isVipOnly: z.boolean().default(false),
 });
 
 /**
@@ -115,9 +116,22 @@ export const completeUpload = [
         duration: body.duration ?? null,
         fileSize: body.fileSize ?? null,
         visibility: body.visibility,
+        isVipOnly: body.isVipOnly ?? false,
         status: 'READY',
       },
-      include: { user: { select: { id: true, username: true, name: true, avatarUrl: true } } },
+      include: {
+        user: {
+          select: {
+            id: true,
+            username: true,
+            name: true,
+            avatarUrl: true,
+            role: true,
+            isVip: true,
+            vipExpiresAt: true,
+          },
+        },
+      },
     });
     res.status(201).json({ video: toSafeVideo(video) });
   }),

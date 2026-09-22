@@ -10,6 +10,7 @@ import * as notification from '../controllers/notification.controller';
 import * as dashboard from '../controllers/dashboard.controller';
 import * as admin from '../controllers/admin.controller';
 import * as pornhub from '../controllers/pornhub.controller';
+import * as vip from '../controllers/vip.controller';
 import { requireAuth } from '../middleware/auth';
 import { authLimiter, uploadLimiter } from '../middleware/rateLimiter';
 
@@ -34,6 +35,7 @@ router.delete('/users/:id/follow', user.unfollow);
 
 // ---------- Videos ----------
 router.get('/videos', video.listVideos);
+router.get('/videos/shorts', video.listShorts);
 router.get('/videos/mine', dashboard.myVideos);
 router.get('/dashboard/stats', dashboard.myStats);
 router.get('/videos/:id', video.getVideo);
@@ -69,10 +71,16 @@ router.get('/notifications', notification.listNotifications);
 router.post('/notifications/read', notification.markRead);
 router.post('/notifications/read-all', notification.markAllRead);
 
+// ---------- VIP Membership & KHQR ----------
+router.post('/vip/orders', vip.createOrder);
+router.post('/vip/orders/:id/confirm', vip.confirmOrder);
+router.get('/vip/status', vip.getStatus);
+
 // ---------- Admin ----------
 router.get('/admin/stats', admin.stats);
 router.get('/admin/users', admin.listUsers);
 router.post('/admin/users/:id/ban', admin.setBanned);
+router.post('/admin/users/:id/vip', admin.toggleUserVip);
 router.delete('/admin/users/:id', admin.deleteUser);
 router.get('/admin/videos', admin.listVideos);
 router.delete('/admin/videos/:id', admin.deleteVideo);

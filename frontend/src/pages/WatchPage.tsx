@@ -3,6 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Avatar } from '../components/Avatar';
 import { CommentSection } from '../components/CommentSection';
 import { VideoCard } from '../components/VideoCard';
+import { CustomPlayer } from '../components/CustomPlayer';
+import { VipModal } from '../components/VipModal';
 import { ConfirmDialog, EmptyState, Spinner, TagChip } from '../components/ui';
 import { api, errMessage } from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -13,7 +15,7 @@ import { formatBytes, formatCount, timeAgo } from '../utils/format';
 export function WatchPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, isVip } = useAuth();
   const { toast } = useToast();
   const [video, setVideo] = useState<Video | null>(null);
   const [upNext, setUpNext] = useState<Video[]>([]);
@@ -23,6 +25,7 @@ export function WatchPage() {
   const [following, setFollowing] = useState(false);
   const [followBusy, setFollowBusy] = useState(false);
   const [descOpen, setDescOpen] = useState(false);
+  const [vipModalOpen, setVipModalOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deleteBusy, setDeleteBusy] = useState(false);
@@ -125,20 +128,45 @@ export function WatchPage() {
     }
   };
 
+  const handleDownload = () => {
+    if (!video) return;
+    if (video.isLocked || !isVip) {
+      toast('VIP membership is required for 1080p downloads', 'info');
+      setVipModalOpen(true);
+      return;
+    }
+    const link = document.createElement('a');
+    link.href = video.videoUrl;
+    link.download = `${video.title.replace(/[^a-zA-Z0-9_-]+/g, '_')}.mp4`;
+    link.target = '_blank';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    toast('Starting high-speed 1080p download...', 'success');
+  };
+
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-6 lg:flex-row">
       <div className="min-w-0 flex-1">
-        <video
+        <CustomPlayer
           key={video.id}
           src={video.videoUrl}
           poster={video.thumbnailUrl ?? undefined}
-          controls
-          playsInline
+          title={video.title}
+          isVipOnly={video.isVipOnly}
+          isLocked={video.isLocked}
           onPlay={recordView}
-          className="aspect-video w-full rounded-xl bg-black"
+          onOpenVipModal={() => setVipModalOpen(true)}
         />
 
-        <h1 className="mt-4 text-lg font-bold sm:text-xl">{video.title}</h1>
+        <h1 className="mt-4 text-lg font-bold sm:text-xl flex items-center gap-2">
+          <span>{video.title}</span>
+          {video.isVipOnly && (
+            <span className="px-2 py-0.5 rounded-full text-xs font-black bg-gradient-to-r from-amber-500 to-yellow-400 text-black shadow">
+              👑 VIP
+            </span>
+          )}
+        </h1>
 
         <div className="mt-3 flex flex-wrap items-center gap-3">
           {video.user && (
@@ -147,9 +175,16 @@ export function WatchPage() {
                 <Avatar name={video.user.name} url={video.user.avatarUrl} size={44} />
               </Link>
               <div className="min-w-0">
-                <Link to={`/profile/${video.user.username}`} className="block truncate text-sm font-semibold hover:underline">
-                  {video.user.name}
-                </Link>
+                <div className="flex items-center gap-1.5">
+                  <Link to={`/profile/${video.user.username}`} className="block truncate text-sm font-semibold hover:underline">
+                    {video.user.name}
+                  </Link>
+                  {video.user.isVip && (
+                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-black bg-amber-500/20 text-amber-400 border border-amber-500/30">
+                      👑 VIP
+                    </span>
+                  )}
+                </div>
                 <p className="text-xs text-zinc-500">
                   {formatCount(video.user.followersCount ?? 0)} followers
                 </p>
@@ -192,6 +227,21 @@ export function WatchPage() {
                 <path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M12 3v13m0-13L7 8m5-5 5 5" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
               Share
+            </button>
+            <button
+              onClick={handleDownload}
+              className={`flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-semibold transition ${
+                isVip
+                  ? 'bg-gradient-to-r from-amber-500 to-yellow-400 text-black hover:from-amber-400 hover:to-yellow-300 shadow-md shadow-amber-500/20'
+                  : 'bg-zinc-200 hover:bg-zinc-300 dark:bg-zinc-700 dark:hover:bg-zinc-600'
+              }`}
+              title={isVip ? 'Direct High-Speed 1080p Download' : 'VIP Membership Required for Download'}
+            >
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <span>1080p</span>
+              {!isVip && <span className="text-amber-500 font-bold ml-0.5 text-xs">👑 VIP</span>}
             </button>
             {canDelete && (
               <button
@@ -273,6 +323,11 @@ export function WatchPage() {
         title="Delete video?"
         message={`"${video.title}" will be permanently deleted. This action cannot be undone.`}
         confirmLabel="Delete"
+      />
+
+      <VipModal
+        isOpen={vipModalOpen}
+        onClose={() => setVipModalOpen(false)}
       />
     </div>
   );

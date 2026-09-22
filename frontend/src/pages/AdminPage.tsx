@@ -117,6 +117,23 @@ export function AdminPage() {
     }
   };
 
+  const toggleVip = (u: AdminUser) => {
+    const isVip = !u.isVip;
+    setConfirm({
+      title: isVip ? `Grant VIP to @${u.username}?` : `Revoke VIP from @${u.username}?`,
+      message: isVip
+        ? 'User will gain VIP badges, direct 1080p downloads, and access to VIP exclusive content.'
+        : 'User VIP access will be removed.',
+      action: async () => {
+        await api.post(`/admin/users/${u.id}/vip`, { isVip, days: isVip ? 365 : undefined });
+        setUsers((prev) =>
+          prev.map((user) => (user.id === u.id ? { ...user, isVip } : user))
+        );
+        toast(isVip ? 'VIP granted successfully! 👑' : 'VIP revoked.', 'success');
+      },
+    });
+  };
+
   const toggleBan = (u: AdminUser) => {
     if (u.id === me?.id) return;
     const banned = !u.banned;
@@ -268,6 +285,7 @@ export function AdminPage() {
                 <thead>
                   <tr className="border-b border-zinc-200 text-xs text-zinc-500 uppercase dark:border-zinc-800 dark:text-zinc-400">
                     <th className="px-4 py-3">User</th>
+                    <th className="px-4 py-3">VIP</th>
                     <th className="px-4 py-3">Videos</th>
                     <th className="px-4 py-3">Followers</th>
                     <th className="px-4 py-3">Joined</th>
@@ -292,6 +310,19 @@ export function AdminPage() {
                           </div>
                         </div>
                       </td>
+                      <td className="px-4 py-3">
+                        {u.role === 'ADMIN' ? (
+                          <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs font-bold text-rose-700 dark:bg-rose-900/50 dark:text-rose-300">
+                            👑 Admin
+                          </span>
+                        ) : u.isVip ? (
+                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-black text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">
+                            👑 VIP
+                          </span>
+                        ) : (
+                          <span className="text-xs text-zinc-400">Regular</span>
+                        )}
+                      </td>
                       <td className="px-4 py-3 text-zinc-600 dark:text-zinc-300">{u.videoCount}</td>
                       <td className="px-4 py-3 text-zinc-600 dark:text-zinc-300">{u.followersCount}</td>
                       <td className="px-4 py-3 text-zinc-600 dark:text-zinc-300">
@@ -310,6 +341,18 @@ export function AdminPage() {
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => toggleVip(u)}
+                            className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
+                              u.isVip
+                                ? 'border-amber-400 bg-amber-500/10 text-amber-500 hover:bg-amber-500/20'
+                                : 'border-zinc-300 text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200'
+                            }`}
+                            title={u.isVip ? 'Revoke VIP' : 'Grant VIP'}
+                          >
+                            {u.isVip ? '👑 VIP' : '+ VIP'}
+                          </button>
                           <button
                             type="button"
                             onClick={() => toggleBan(u)}

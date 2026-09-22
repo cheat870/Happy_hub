@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import type { Video } from '../types';
 import { formatCount, formatDuration, timeAgo } from '../utils/format';
@@ -21,11 +21,25 @@ export function VideoCard({
   const { toast } = useToast();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
+  const hoverTimeoutRef = useRef<any>(null);
 
   const canDelete = Boolean(
     forceCanDelete ||
       (user && (user.id === video.userId || user.id === video.user?.id || user.role === 'ADMIN'))
   );
+
+  const handleMouseEnter = () => {
+    if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
+    hoverTimeoutRef.current = setTimeout(() => {
+      setIsHovered(true);
+    }, 350);
+  };
+
+  const handleMouseLeave = () => {
+    if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
+    setIsHovered(false);
+  };
 
   const handleDelete = async () => {
     setBusy(true);
@@ -42,10 +56,23 @@ export function VideoCard({
   };
 
   return (
-    <div className="group relative block">
+    <div
+      className="group relative block"
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
+    >
       <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-zinc-100 dark:bg-zinc-800">
         <Link to={`/watch/${video.id}`} className="block h-full w-full">
-          {video.thumbnailUrl ? (
+          {isHovered && video.videoUrl && !video.isLocked ? (
+            <video
+              src={video.videoUrl}
+              autoPlay
+              muted
+              loop
+              playsInline
+              className="h-full w-full object-cover transition-opacity duration-300"
+            />
+          ) : video.thumbnailUrl ? (
             <img
               src={video.thumbnailUrl}
               alt={video.title}
@@ -62,6 +89,15 @@ export function VideoCard({
             />
           )}
         </Link>
+
+        {/* Shimmering VIP Badge on Thumbnail */}
+        {video.isVipOnly && (
+          <span className="pointer-events-none absolute top-2 left-2 z-10 flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 text-black text-[10px] font-black px-2 py-0.5 shadow-lg shadow-amber-500/30">
+            <span>👑</span>
+            <span>VIP</span>
+          </span>
+        )}
+
         {video.duration != null && video.duration > 0 && (
           <span className="pointer-events-none absolute bottom-2 right-2 rounded bg-black/75 px-1.5 py-0.5 text-xs font-medium text-white">
             {formatDuration(video.duration)}
@@ -99,7 +135,16 @@ export function VideoCard({
             </h3>
           </Link>
           {video.user && (
-            <p className="mt-1 truncate text-xs text-zinc-500 dark:text-zinc-400">{video.user.name}</p>
+            <div className="mt-1 flex items-center gap-1.5 truncate text-xs text-zinc-500 dark:text-zinc-400">
+              <Link to={`/profile/${video.user.username}`} className="hover:underline truncate">
+                {video.user.name}
+              </Link>
+              {video.user.isVip && (
+                <span className="shrink-0 px-1 py-0.2 rounded text-[9px] font-black bg-amber-500/20 text-amber-500 border border-amber-500/30">
+                  👑 VIP
+                </span>
+              )}
+            </div>
           )}
           <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
             {formatCount(video.views)} views · {formatCount(video.likesCount)} likes · {timeAgo(video.createdAt)}

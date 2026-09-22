@@ -11,10 +11,14 @@ type UserRow = Pick<
   User,
   'id' | 'username' | 'name' | 'avatarUrl' | 'bio' | 'role' | 'createdAt'
 > &
-  Partial<Pick<User, 'email' | 'banned'>>;
+  Partial<Pick<User, 'email' | 'banned' | 'isVip' | 'vipExpiresAt'>>;
 
 /** Strip secrets and internal fields before sending a user to the client. */
 export function toSafeUser(user: UserRow, opts?: { includeEmail?: boolean }) {
+  const isVipActive =
+    user.role === 'ADMIN' ||
+    (Boolean(user.isVip) && (!user.vipExpiresAt || new Date(user.vipExpiresAt) > new Date()));
+
   return {
     id: user.id,
     username: user.username,
@@ -22,13 +26,15 @@ export function toSafeUser(user: UserRow, opts?: { includeEmail?: boolean }) {
     avatarUrl: user.avatarUrl,
     bio: user.bio,
     role: user.role,
+    isVip: isVipActive,
+    vipExpiresAt: user.vipExpiresAt ?? null,
     createdAt: user.createdAt,
     ...(opts?.includeEmail && user.email !== undefined ? { email: user.email } : {}),
   };
 }
 
 type VideoRow = Video & {
-  user?: (Partial<User> & { followersCount?: number; isFollowing?: boolean }) | null;
+  user?: (Partial<User> & { followersCount?: number; isFollowing?: boolean; isVip?: boolean }) | null;
   likedByMe?: boolean;
 };
 
@@ -42,6 +48,7 @@ export function toSafeVideo(video: VideoRow) {
           username: user.username,
           name: user.name,
           avatarUrl: user.avatarUrl,
+          isVip: user.role === 'ADMIN' || Boolean(user.isVip),
           ...(user.bio ? { bio: user.bio } : {}),
           ...(user.followersCount !== undefined ? { followersCount: user.followersCount } : {}),
           ...(user.isFollowing !== undefined ? { isFollowing: user.isFollowing } : {}),

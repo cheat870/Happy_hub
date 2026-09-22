@@ -13,8 +13,24 @@ import { optionalAuth, requireAuth } from '../middleware/auth';
 import { validateBody } from '../middleware/validate';
 
 const VIDEO_INCLUDE = {
-  user: { select: { id: true, username: true, name: true, avatarUrl: true } },
+  user: {
+    select: {
+      id: true,
+      username: true,
+      name: true,
+      avatarUrl: true,
+      role: true,
+      isVip: true,
+      vipExpiresAt: true,
+    },
+  },
 } satisfies Prisma.VideoInclude;
+
+export function isUserVipActive(user?: { role?: string; isVip?: boolean; vipExpiresAt?: Date | null } | null): boolean {
+  if (!user) return false;
+  if (user.role === 'ADMIN') return true;
+  return Boolean(user.isVip) && (!user.vipExpiresAt || new Date(user.vipExpiresAt) > new Date());
+}
 
 /** Best-effort deletion of the media objects from R2; DB state is the source of truth. */
 async function deleteVideoFiles(video: { storageKey: string; thumbnailUrl: string | null }): Promise<void> {
@@ -93,6 +109,84 @@ export const listVideos = [
   }),
 ];
 
+export const listShorts = [
+  optionalAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    const { page, limit, skip } = parsePageParams(req.query);
+
+    const [videos, total] = await Promise.all([
+      prisma.video.findMany({
+        where: {
+          visibility: 'PUBLIC',
+          status: 'READY',
+        },
+        orderBy: [
+          { likesCount: 'desc' },
+          { views: 'desc' },
+          { createdAt: 'desc' },
+        ],
+        skip,
+        take: limit,
+        include: {
+          user: {
+            select: {
+              id: true,
+              username: true,
+              name: true,
+              avatarUrl: true,
+              role: true,
+              isVip: true,
+              vipExpiresAt: true,
+              _count: { select: { followers: true } },
+            },
+          },
+        },
+      }),
+      prisma.video.count({
+        where: { visibility: 'PUBLIC', status: 'READY' },
+      }),
+    ]);
+
+    let likedIds = new Set<string>();
+    let followingIds = new Set<string>();
+
+    if (req.user && videos.length) {
+      const [likes, follows] = await Promise.all([
+        prisma.videoLike.findMany({
+          where: { userId: req.user.id, videoId: { in: videos.map((v) => v.id) } },
+          select: { videoId: true },
+        }),
+        prisma.follow.findMany({
+          where: { followerId: req.user.id, followingId: { in: videos.map((v) => v.userId) } },
+          select: { followingId: true },
+        }),
+      ]);
+      likedIds = new Set(likes.map((l) => l.videoId));
+      followingIds = new Set(follows.map((f) => f.followingId));
+    }
+
+    res.json({
+      items: videos.map((v) => ({
+        ...toSafeVideo({
+          ...v,
+          likedByMe: likedIds.has(v.id),
+          user: {
+            id: v.user.id,
+            username: v.user.username,
+            name: v.user.name,
+            avatarUrl: v.user.avatarUrl,
+            isVip: v.user.role === 'ADMIN' || Boolean(v.user.isVip),
+            followersCount: v.user._count?.followers ?? 0,
+            isFollowing: followingIds.has(v.userId),
+          },
+        }),
+        isVipOnly: Boolean(v.isVipOnly),
+      })),
+      pagination: { page, limit, total, hasMore: skip + videos.length < total },
+    });
+  }),
+];
+
 export const getVideo = [
   optionalAuth,
   asyncHandler(async (req: Request, res: Response) => {
@@ -107,6 +201,9 @@ export const getVideo = [
             name: true,
             avatarUrl: true,
             bio: true,
+            role: true,
+            isVip: true,
+            vipExpiresAt: true,
             _count: { select: { followers: true } },
           },
         },
@@ -129,21 +226,34 @@ export const getVideo = [
       isFollowing = Boolean(f);
     }
 
+    const isVipUser = req.user && (
+      req.user.role === 'ADMIN' ||
+      req.user.id === video.userId ||
+      isUserVipActive(req.user)
+    );
+    const isLocked = Boolean(video.isVipOnly) && !isVipUser;
+
     const { user, ...rest } = video;
     res.json({
-      video: toSafeVideo({
-        ...rest,
-        likedByMe,
-        user: {
-          id: user.id,
-          username: user.username,
-          name: user.name,
-          avatarUrl: user.avatarUrl,
-          bio: user.bio,
-          followersCount: user._count.followers,
-          isFollowing,
-        },
-      }),
+      video: {
+        ...toSafeVideo({
+          ...rest,
+          videoUrl: isLocked ? '' : rest.videoUrl,
+          likedByMe,
+          user: {
+            id: user.id,
+            username: user.username,
+            name: user.name,
+            avatarUrl: user.avatarUrl,
+            bio: user.bio,
+            isVip: user.role === 'ADMIN' || Boolean(user.isVip),
+            followersCount: user._count.followers,
+            isFollowing,
+          },
+        }),
+        isLocked,
+        isVipOnly: Boolean(video.isVipOnly),
+      },
     });
   }),
 ];
@@ -154,6 +264,7 @@ const updateVideoSchema = z.object({
   tags: z.array(z.string().trim().min(1).max(30)).max(10).optional(),
   visibility: z.enum(['PUBLIC', 'PRIVATE', 'UNLISTED']).optional(),
   thumbnailUrl: z.string().url().max(1000).nullable().optional(),
+  isVipOnly: z.boolean().optional(),
 });
 
 export const updateVideo = [
@@ -165,7 +276,7 @@ export const updateVideo = [
     if (video.userId !== req.user!.id && req.user!.role !== 'ADMIN') {
       throw new ApiError(403, 'You can only edit your own videos');
     }
-    const { title, description, tags, visibility, thumbnailUrl } = req.body as z.infer<
+    const { title, description, tags, visibility, thumbnailUrl, isVipOnly } = req.body as z.infer<
       typeof updateVideoSchema
     >;
     const data: Prisma.VideoUpdateInput = {};
@@ -173,6 +284,7 @@ export const updateVideo = [
     if (description !== undefined) data.description = description;
     if (tags !== undefined) data.tags = tags.map((t) => t.replace(/^#+/, '').toLowerCase());
     if (visibility !== undefined) data.visibility = visibility;
+    if (isVipOnly !== undefined) data.isVipOnly = isVipOnly;
     if (thumbnailUrl !== undefined) {
       if (thumbnailUrl === null) {
         data.thumbnailUrl = null;

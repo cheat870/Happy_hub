@@ -5,6 +5,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { api } from '../services/api';
 import { Avatar } from './Avatar';
+import { VipModal } from './VipModal';
 
 function useUnreadCount(enabled: boolean) {
   const [unread, setUnread] = useState(0);
@@ -58,8 +59,8 @@ function SearchBar() {
   );
 }
 
-function UserMenu() {
-  const { user, setUser, logout } = useAuth();
+function UserMenu({ onOpenVipModal }: { onOpenVipModal: () => void }) {
+  const { user, isVip, setUser, logout } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -98,38 +99,71 @@ function UserMenu() {
     <div className="relative" ref={ref}>
       <button onClick={() => setOpen((o) => !o)} aria-label="Account menu" className="relative">
         <Avatar name={user.name} url={user.avatarUrl} size={36} />
-        {user.role === 'ADMIN' && (
+        {user.role === 'ADMIN' ? (
           <span
             className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-rose-600 text-[9px] text-white shadow"
             title="Admin"
           >
             👑
           </span>
-        )}
+        ) : isVip ? (
+          <span
+            className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-amber-500 text-[9px] text-black shadow font-bold"
+            title="VIP Member"
+          >
+            👑
+          </span>
+        ) : null}
       </button>
       {open && (
         <div className="absolute right-0 z-40 mt-2 w-60 overflow-hidden rounded-xl border border-zinc-200 bg-white py-1 shadow-xl dark:border-zinc-700 dark:bg-zinc-900">
           <div className="border-b border-zinc-200 px-4 py-3 dark:border-zinc-700">
             <div className="flex items-center justify-between gap-2">
-              <p className="truncate text-sm font-semibold">{user.name}</p>
+              <p className="truncate text-sm font-semibold flex items-center gap-1">
+                <span>{user.name}</span>
+                {isVip && <span className="text-amber-500 text-xs">👑</span>}
+              </p>
               {user.role === 'ADMIN' ? (
                 <span className="rounded-full border border-rose-500/30 bg-rose-500/15 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-rose-400">
                   👑 Admin
                 </span>
+              ) : isVip ? (
+                <span className="rounded-full border border-amber-500/30 bg-amber-500/15 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-amber-500">
+                  👑 VIP
+                </span>
               ) : (
                 <button
                   type="button"
-                  onClick={handleUpgradeToAdmin}
-                  disabled={upgrading}
-                  className="rounded bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white transition hover:bg-rose-700 active:scale-95"
-                  title="Upgrade account to ADMIN role"
+                  onClick={() => {
+                    setOpen(false);
+                    onOpenVipModal();
+                  }}
+                  className="rounded bg-gradient-to-r from-amber-500 to-yellow-400 px-2 py-0.5 text-[10px] font-bold text-black transition hover:scale-105 active:scale-95 shadow"
+                  title="Upgrade to VIP"
                 >
-                  {upgrading ? 'Upgrading...' : 'Upgrade 👑'}
+                  Get VIP 👑
                 </button>
               )}
             </div>
             <p className="truncate text-xs text-zinc-500">@{user.username}</p>
           </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              onOpenVipModal();
+            }}
+            className="flex w-full items-center justify-between px-4 py-2 text-left text-sm font-bold text-amber-500 hover:bg-amber-500/10 dark:text-amber-400"
+          >
+            <span className="flex items-center gap-1.5">
+              <span>👑</span> VIP Club (KHQR)
+            </span>
+            <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400">
+              {isVip ? 'Active' : 'Upgrade'}
+            </span>
+          </button>
+
           {[
             { to: `/profile/${user.username}`, label: 'Your channel' },
             { to: '/dashboard', label: 'Dashboard' },
@@ -174,6 +208,7 @@ function UserMenu() {
 
 const NAV_ITEMS = [
   { to: '/', label: 'Home', icon: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1v-9.5z' },
+  { to: '/shorts', label: 'Shorts', badge: 'NEW', icon: 'M13 10V3L4 14h7v7l9-11h-7z' },
   { to: '/explore', label: 'Explore', icon: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm5 10H7v-2l2-2V9l4-3 4 3v4l2 2v2z' },
   { to: '/pornhub', label: 'Pornhub', badge: 'HOT', icon: 'M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z' },
   { to: '/upload', label: 'Upload', icon: 'M12 5v10m0-10 4 4m-4-4-4 4M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2' },
@@ -188,8 +223,8 @@ function navClass({ isActive }: { isActive: boolean }) {
   }`;
 }
 
-function SideNav({ className }: { className?: string }) {
-  const { user } = useAuth();
+function SideNav({ className, onOpenVipModal }: { className?: string; onOpenVipModal: () => void }) {
+  const { user, isVip } = useAuth();
   return (
     <nav className={`flex flex-col gap-1 ${className}`}>
       {NAV_ITEMS.map((item) => (
@@ -205,6 +240,23 @@ function SideNav({ className }: { className?: string }) {
           )}
         </NavLink>
       ))}
+
+      {/* VIP Club Sidebar CTA */}
+      <button
+        type="button"
+        onClick={onOpenVipModal}
+        className="mt-2 flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-bold bg-gradient-to-r from-amber-500/15 via-yellow-500/10 to-transparent border border-amber-500/30 text-amber-500 dark:text-amber-400 hover:from-amber-500/25 transition text-left"
+      >
+        <span className="text-base">👑</span>
+        <div className="flex-1 min-w-0">
+          <div className="text-xs font-bold leading-tight flex items-center justify-between">
+            <span>VIP Club</span>
+            {isVip && <span className="text-[9px] text-amber-400 font-extrabold uppercase">Active</span>}
+          </div>
+          <div className="text-[10px] opacity-75 font-normal truncate">1080p Downloads & VIP</div>
+        </div>
+      </button>
+
       {user ? (
         <NavLink to={`/profile/${user.username}`} className={navClass}>
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -259,6 +311,7 @@ export function AppLayout(): ReactNode {
   const { theme, toggle } = useTheme();
   const location = useLocation();
   const unread = useUnreadCount(Boolean(user));
+  const [vipModalOpen, setVipModalOpen] = useState(false);
   const isAuthRoute = ['/login', '/register', '/forgot-password', '/reset-password'].includes(location.pathname);
 
   if (isAuthRoute) {
@@ -275,6 +328,17 @@ export function AppLayout(): ReactNode {
           </Link>
           <SearchBar />
           <div className="ml-auto flex shrink-0 items-center gap-1.5">
+            {/* VIP Club Button */}
+            <button
+              type="button"
+              onClick={() => setVipModalOpen(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-black bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 text-black shadow-md hover:scale-105 active:scale-95 transition"
+              title="HappyHub VIP Club"
+            >
+              <span>👑</span>
+              <span>VIP</span>
+            </button>
+
             <button
               onClick={toggle}
               aria-label="Toggle theme"
@@ -312,7 +376,7 @@ export function AppLayout(): ReactNode {
                     </span>
                   )}
                 </Link>
-                <UserMenu />
+                <UserMenu onOpenVipModal={() => setVipModalOpen(true)} />
               </>
             ) : (
               <Link
@@ -328,7 +392,7 @@ export function AppLayout(): ReactNode {
 
       <div className="mx-auto flex max-w-[1600px]">
         <aside className="sticky top-14 hidden h-[calc(100vh-3.5rem)] w-56 shrink-0 overflow-y-auto p-3 sm:block">
-          <SideNav />
+          <SideNav onOpenVipModal={() => setVipModalOpen(true)} />
         </aside>
         <main className="min-w-0 flex-1 px-4 pb-24 pt-4 sm:pb-10">
           <Outlet />
@@ -336,6 +400,9 @@ export function AppLayout(): ReactNode {
       </div>
 
       <BottomNav />
+
+      {/* Global VIP Upgrade Modal */}
+      <VipModal isOpen={vipModalOpen} onClose={() => setVipModalOpen(false)} />
     </div>
   );
 }
