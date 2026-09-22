@@ -65,6 +65,7 @@ router.get('/search', search.search);
 router.get('/pornhub/search', pornhub.searchPornhub);
 router.get('/pornhub/categories', pornhub.getCategories);
 router.get('/pornhub/videos/:id', pornhub.getVideoById);
+router.get('/pornhub/proxy-thumb', pornhub.proxyThumbnail);
 
 // ---------- Notifications ----------
 router.get('/notifications', notification.listNotifications);

@@ -20,6 +20,12 @@ interface PhVideoRaw {
 
 function formatPhVideo(v: PhVideoRaw) {
   const id = v.video_id || '';
+  const rawThumb = v.default_thumb || v.thumb || '';
+  const baseUrl = process.env.BACKEND_URL || 'https://happy-hub-1tzq.onrender.com';
+  const thumbnailUrl = rawThumb
+    ? `${baseUrl.replace(/\/$/, '')}/api/pornhub/proxy-thumb?url=${encodeURIComponent(rawThumb)}`
+    : '';
+
   return {
     id,
     title: v.title || 'Untitled',
@@ -27,7 +33,7 @@ function formatPhVideo(v: PhVideoRaw) {
     views: v.views || 0,
     rating: typeof v.rating === 'number' ? Math.round(v.rating * 10) / 10 : 0,
     ratingsCount: v.ratings || 0,
-    thumbnailUrl: v.default_thumb || v.thumb || '',
+    thumbnailUrl,
     url: v.url || `https://www.pornhub.com/view_video.php?viewkey=${id}`,
     embedUrl: `https://www.pornhub.com/embed/${id}`,
     publishDate: v.publish_date || '',
@@ -138,4 +144,34 @@ export const getCategories = asyncHandler(async (_req: Request, res: Response) =
   ];
 
   res.json({ success: true, categories });
+});
+
+export const proxyThumbnail = asyncHandler(async (req: Request, res: Response) => {
+  const imageUrl = String(req.query.url ?? '').trim();
+  if (!imageUrl || (!imageUrl.startsWith('https://') && !imageUrl.startsWith('http://'))) {
+    return res.status(400).send('Invalid or missing image URL');
+  }
+
+  try {
+    const phRes = await fetch(imageUrl, {
+      headers: {
+        'User-Agent': PH_USER_AGENT,
+        'Referer': 'https://www.pornhub.com/',
+      },
+    });
+
+    if (!phRes.ok) {
+      return res.status(phRes.status).send(`Failed upstream image fetch: ${phRes.status}`);
+    }
+
+    const contentType = phRes.headers.get('content-type') || 'image/jpeg';
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=604800, immutable');
+
+    const buffer = Buffer.from(await phRes.arrayBuffer());
+    return res.send(buffer);
+  } catch (err: any) {
+    console.error('[Pornhub Thumb Proxy Error]', err);
+    return res.status(500).send('Proxy error');
+  }
 });
