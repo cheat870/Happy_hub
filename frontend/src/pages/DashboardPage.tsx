@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { api, errMessage } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
+import { isOwnerSocheat } from '../components/ProtectedRoute';
 import { ConfirmDialog, EmptyState, Spinner } from '../components/ui';
 import { timeAgo, formatCount } from '../utils/format';
 import type { Video, Visibility } from '../types';
@@ -85,6 +86,21 @@ export function DashboardPage() {
     return (
       <div className="flex justify-center py-24">
         <Spinner className="h-8 w-8" />
+      </div>
+    );
+  }
+
+  if (!isOwnerSocheat(user)) {
+    return (
+      <div className="mx-auto max-w-lg py-24 text-center">
+        <div className="text-5xl mb-4">🔒</div>
+        <h1 className="text-xl font-bold text-zinc-900 dark:text-white mb-2">Access Denied / គ្មានសិទ្ធិចូលមើលទេ</h1>
+        <p className="text-sm text-zinc-500 dark:text-zinc-400 mb-6">
+          មានតែគណនី Gmail <strong className="text-amber-500">sopheapsocheat4@gmail.com</strong> ប៉ុណ្ណោះដែលអាចមើល Dashboard បាន។
+        </p>
+        <Link to="/" className="inline-block rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-bold text-black hover:bg-amber-400 transition shadow">
+          ត្រឡប់ទៅទំព័រដើម (Back Home)
+        </Link>
       </div>
     );
   }

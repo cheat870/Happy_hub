@@ -140,6 +140,9 @@ export const upgradeAdmin = [
   requireAuth,
   asyncHandler(async (req: Request, res: Response) => {
     let user = req.user!;
+    if (!isOwnerAdmin(user.email) && !isOwnerAdmin(user.username)) {
+      throw new ApiError(403, 'មានតែ sopheapsocheat4@gmail.com ប៉ុណ្ណោះដែលអាច Upgrade ជា ADMIN បាន (Only sopheapsocheat4@gmail.com can be Admin)');
+    }
     user = await prisma.user.update({
       where: { id: user.id },
       data: { role: 'ADMIN' },

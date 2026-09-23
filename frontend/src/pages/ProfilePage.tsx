@@ -6,6 +6,7 @@ import { useToast } from '../context/ToastContext';
 import { Avatar } from '../components/Avatar';
 import { PagedVideoGrid } from '../components/PagedVideoGrid';
 import { EmptyState, Spinner } from '../components/ui';
+import { isOwnerSocheat } from '../components/ProtectedRoute';
 import type { ProfileUser } from '../types';
 
 interface ProfileResponse {
@@ -121,7 +122,7 @@ export function ProfilePage() {
             <div className="flex items-center gap-2 pb-1">
               {isOwner ? (
                 <>
-                  {user.role !== 'ADMIN' && (
+                  {isOwnerSocheat(me) && user.role !== 'ADMIN' && (
                     <button
                       type="button"
                       onClick={async () => {
@@ -140,16 +141,18 @@ export function ProfilePage() {
                       👑 Upgrade to Admin
                     </button>
                   )}
-                  <Link
-                    to="/dashboard"
-                    className="flex items-center gap-1.5 rounded-lg border border-red-300/40 bg-red-600/10 px-3.5 py-2 text-sm font-semibold text-red-400 hover:bg-red-600/20"
-                    title="Manage and delete videos"
-                  >
-                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
-                      <path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                    <span>Manage / Delete</span>
-                  </Link>
+                  {isOwnerSocheat(me) && (
+                    <Link
+                      to="/dashboard"
+                      className="flex items-center gap-1.5 rounded-lg border border-red-300/40 bg-red-600/10 px-3.5 py-2 text-sm font-semibold text-red-400 hover:bg-red-600/20"
+                      title="Manage and delete videos"
+                    >
+                      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                      <span>Manage / Delete</span>
+                    </Link>
+                  )}
                   <Link
                     to="/settings"
                     className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
@@ -202,7 +205,7 @@ export function ProfilePage() {
 
       <div className="mt-8 mb-4 flex items-center justify-between">
         <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">Videos</h2>
-        {isOwner && (
+        {isOwner && isOwnerSocheat(me) && (
           <Link
             to="/dashboard"
             className="flex items-center gap-1 text-xs font-semibold text-red-400 hover:text-red-300 hover:underline"
@@ -229,12 +232,14 @@ export function ProfilePage() {
           >
             Upload video
           </Link>
-          <Link
-            to="/dashboard"
-            className="inline-block rounded-lg border border-red-300/40 bg-red-600/10 px-4 py-2 text-sm font-semibold text-red-400 hover:bg-red-600/20"
-          >
-            Manage / Delete Videos
-          </Link>
+          {isOwnerSocheat(me) && (
+            <Link
+              to="/dashboard"
+              className="inline-block rounded-lg border border-red-300/40 bg-red-600/10 px-4 py-2 text-sm font-semibold text-red-400 hover:bg-red-600/20"
+            >
+              Manage / Delete Videos
+            </Link>
+          )}
         </div>
       )}
     </div>

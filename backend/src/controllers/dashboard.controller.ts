@@ -3,11 +3,22 @@ import { prisma } from '../config/prisma';
 import { asyncHandler } from '../utils/asyncHandler';
 import { toSafeVideo, parsePageParams } from '../utils/serializers';
 import { requireAuth } from '../middleware/auth';
+import { ApiError } from '../middleware/error';
 
-/** Owner-only video list: includes PRIVATE/UNLISTED and every status, for /dashboard. */
+function checkDashboardAccess(user?: { email?: string; username?: string }): boolean {
+  if (!user) return false;
+  const email = (user.email || '').toLowerCase().trim();
+  const username = (user.username || '').toLowerCase().trim();
+  return email === 'sopheapsocheat4@gmail.com' || username === 'sopheapsocheat4';
+}
+
+/** Only sopheapsocheat4@gmail.com can view the dashboard. */
 export const myVideos = [
   requireAuth,
   asyncHandler(async (req: Request, res: Response) => {
+    if (!checkDashboardAccess(req.user)) {
+      throw new ApiError(403, 'មានតែ Gmail sopheapsocheat4@gmail.com ប៉ុណ្ណោះដែលអាចមើល Dashboard បាន (Only sopheapsocheat4@gmail.com can access the dashboard)');
+    }
     const { page, limit, skip } = parsePageParams(req.query);
     const [videos, total] = await Promise.all([
       prisma.video.findMany({
@@ -28,6 +39,9 @@ export const myVideos = [
 export const myStats = [
   requireAuth,
   asyncHandler(async (req: Request, res: Response) => {
+    if (!checkDashboardAccess(req.user)) {
+      throw new ApiError(403, 'មានតែ Gmail sopheapsocheat4@gmail.com ប៉ុណ្ណោះដែលអាចមើល Dashboard បាន (Only sopheapsocheat4@gmail.com can access the dashboard)');
+    }
     const userId = req.user!.id;
     const [videoAgg, followers] = await Promise.all([
       prisma.video.aggregate({

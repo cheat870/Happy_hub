@@ -6,6 +6,7 @@ import { useToast } from '../context/ToastContext';
 import { api } from '../services/api';
 import { Avatar } from './Avatar';
 import { VipModal } from './VipModal';
+import { isOwnerSocheat } from './ProtectedRoute';
 
 function useUnreadCount(enabled: boolean) {
   const [unread, setUnread] = useState(0);
@@ -166,7 +167,7 @@ function UserMenu({ onOpenVipModal }: { onOpenVipModal: () => void }) {
 
           {[
             { to: `/profile/${user.username}`, label: 'Your channel' },
-            { to: '/dashboard', label: 'Dashboard' },
+            ...(isOwnerSocheat(user) ? [{ to: '/dashboard', label: 'Dashboard' }] : []),
             { to: '/settings', label: 'Settings' },
             ...(user.role === 'ADMIN' ? [{ to: '/admin', label: '👑 Admin panel' }] : []),
           ].map((item) => (
@@ -179,7 +180,7 @@ function UserMenu({ onOpenVipModal }: { onOpenVipModal: () => void }) {
               {item.label}
             </Link>
           ))}
-          {user.role !== 'ADMIN' && (
+          {isOwnerSocheat(user) && user.role !== 'ADMIN' && (
             <button
               type="button"
               onClick={handleUpgradeToAdmin}
