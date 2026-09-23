@@ -298,36 +298,35 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'YEARLY' }: VipModalPr
                 </div>
 
                 {/* Real QR Image Display */}
-                <div className="p-4 flex flex-col items-center justify-center bg-white">
-                  <div className="relative p-2 bg-white rounded-xl shadow-md border border-neutral-200/80">
+                <div className="p-3.5 flex flex-col items-center justify-center bg-white">
+                  <div className="relative p-1.5 bg-white rounded-xl shadow-md border border-neutral-200/80">
                     <img
                       src="/real_aba_qr.png"
                       alt="ABA KHQR SOPHEAP SOCHEAT"
-                      className="w-56 h-auto mx-auto object-contain rounded-lg"
+                      className="w-44 h-auto max-h-[185px] mx-auto object-contain rounded-lg"
                       onError={(e) => {
-                        // fallback to SVG if image fails
                         e.currentTarget.style.display = 'none';
                       }}
                     />
                   </div>
 
                   {/* Price & Plan Tag */}
-                  <div className="mt-3.5 flex flex-col items-center text-center">
-                    <div className="text-xs font-semibold text-neutral-500">Upgrade Amount:</div>
-                    <div className="text-2xl font-black text-[#E1251B] mt-0.5">
+                  <div className="mt-2.5 flex flex-col items-center text-center">
+                    <div className="text-[11px] font-semibold text-neutral-500">Upgrade Amount:</div>
+                    <div className="text-xl font-black text-[#E1251B] mt-0.5">
                       ${orderData.amount.toFixed(2)} USD
                       <span className="text-xs font-normal text-neutral-500 ml-1.5">
                         (~{(orderData.amount * 4100).toLocaleString()} KHR)
                       </span>
                     </div>
-                    <div className="text-xs font-medium text-neutral-700 mt-1 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200/60">
+                    <div className="text-[11px] font-medium text-neutral-700 mt-1 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200/60">
                       Plan: <span className="font-bold text-amber-900">{orderData.planName}</span>
                     </div>
                   </div>
                 </div>
 
                 {/* Action buttons under card: Download & Instructions */}
-                <div className="bg-neutral-50 px-4 py-3 border-t border-neutral-200 flex items-center justify-between gap-2">
+                <div className="bg-neutral-50 px-4 py-2.5 border-t border-neutral-200 flex items-center justify-between gap-2">
                   <span className="text-[11px] text-neutral-600">
                     Scan with ABA, Wing, or Bakong
                   </span>
@@ -344,58 +343,75 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'YEARLY' }: VipModalPr
 
               {/* Account Quick Copy Details */}
               <div className="grid grid-cols-2 gap-2 text-xs">
-                <div className="p-3 rounded-xl bg-neutral-800/70 border border-neutral-700/60 flex flex-col justify-between">
-                  <div className="text-neutral-400 text-[11px]">Account Name:</div>
-                  <div className="font-bold text-amber-300 mt-1 truncate">SOPHEAP SOCHEAT</div>
+                <div className="p-2.5 rounded-xl bg-neutral-800/70 border border-neutral-700/60 flex flex-col justify-between">
+                  <div className="text-neutral-400 text-[10px]">Account Name:</div>
+                  <div className="font-bold text-amber-300 mt-0.5 truncate text-xs">SOPHEAP SOCHEAT</div>
                   <button
                     type="button"
                     onClick={() => handleCopy('SOPHEAP SOCHEAT')}
-                    className="mt-2 py-1 px-2 rounded bg-neutral-700 hover:bg-neutral-600 text-white text-[11px] font-medium transition text-center"
+                    className="mt-1.5 py-1 px-2 rounded bg-neutral-700 hover:bg-neutral-600 text-white text-[10px] font-medium transition text-center"
                   >
                     {copied ? '✓ Copied' : 'Copy Name'}
                   </button>
                 </div>
 
-                <div className="p-3 rounded-xl bg-neutral-800/70 border border-neutral-700/60 flex flex-col justify-between">
-                  <div className="text-neutral-400 text-[11px]">ABA Account Number:</div>
-                  <div className="font-mono font-bold text-emerald-400 mt-1 truncate">126 031 609 261 070</div>
+                <div className="p-2.5 rounded-xl bg-neutral-800/70 border border-neutral-700/60 flex flex-col justify-between">
+                  <div className="text-neutral-400 text-[10px]">ABA Account Number:</div>
+                  <div className="font-mono font-bold text-emerald-400 mt-0.5 truncate text-xs">126 031 609 261 070</div>
                   <button
                     type="button"
                     onClick={() => handleCopy('126031609261070')}
-                    className="mt-2 py-1 px-2 rounded bg-neutral-700 hover:bg-neutral-600 text-white text-[11px] font-medium transition text-center"
+                    className="mt-1.5 py-1 px-2 rounded bg-neutral-700 hover:bg-neutral-600 text-white text-[10px] font-medium transition text-center"
                   >
                     {copied ? '✓ Copied' : 'Copy Account'}
                   </button>
                 </div>
               </div>
 
-              {/* Confirm Paid Button */}
-              <div className="space-y-2">
-                <button
-                  type="button"
-                  onClick={handleConfirmPayment}
-                  disabled={confirming}
-                  className="w-full py-3.5 px-4 rounded-xl font-bold text-black bg-gradient-to-r from-emerald-400 via-teal-400 to-emerald-500 hover:from-emerald-300 hover:to-teal-300 active:scale-[0.99] transition shadow-lg shadow-emerald-500/20 disabled:opacity-50 flex items-center justify-center gap-2"
-                >
-                  {confirming ? (
-                    <>
-                      <span className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin" />
-                      Activating VIP Membership...
-                    </>
-                  ) : (
-                    <>
-                      <span>✓ I Have Paid / Activate VIP</span>
-                    </>
-                  )}
-                </button>
-                <p className="text-[11px] text-center text-neutral-400">
-                  After completing the transfer in your bank app, tap above to unlock VIP instantly.
+              {/* Step instructions */}
+              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-200/90 space-y-1">
+                <div className="font-bold text-amber-300 flex items-center gap-1.5">
+                  <span>💡</span>
+                  <span>របៀប Verify បើកដំណើរការ VIP៖</span>
+                </div>
+                <p className="text-[11px] text-neutral-300">
+                  ១. ស្កេន QR កូដ ឬផ្ទេរប្រាក់ទៅកាន់កុង ABA ខាងលើ
+                </p>
+                <p className="text-[11px] text-neutral-300">
+                  ២. ចុចប៊ូតុងពណ៌បៃតង <strong>«✓ ខ្ញុំបានបង់ប្រាក់រួចហើយ / Activate VIP»</strong> ខាងក្រោម ដើម្បីបើក VIP ភ្លាមៗ!
                 </p>
               </div>
             </div>
           )}
 
         </div>
+
+        {/* Sticky Bottom Verification Footer */}
+        {orderData && (
+          <div className="p-4 bg-neutral-900 border-t border-neutral-800 flex flex-col gap-1.5 shadow-2xl">
+            <button
+              type="button"
+              onClick={handleConfirmPayment}
+              disabled={confirming}
+              className="w-full py-3.5 px-4 rounded-xl font-bold text-black bg-gradient-to-r from-emerald-400 via-teal-400 to-emerald-500 hover:from-emerald-300 hover:to-teal-300 active:scale-[0.99] transition shadow-lg shadow-emerald-500/25 disabled:opacity-50 flex items-center justify-center gap-2 text-sm sm:text-base ring-2 ring-emerald-400/40"
+            >
+              {confirming ? (
+                <>
+                  <span className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin" />
+                  <span>កំពុងផ្ទៀងផ្ទាត់ និងបើក VIP...</span>
+                </>
+              ) : (
+                <>
+                  <span className="text-lg">✓</span>
+                  <span>ខ្ញុំបានបង់ប្រាក់រួចហើយ / Activate VIP Now</span>
+                </>
+              )}
+            </button>
+            <p className="text-[10px] text-center text-neutral-400">
+              ចុចប៊ូតុងខាងលើនេះ បន្ទាប់ពីផ្ទេរប្រាក់រួច ដើម្បី Unlock VIP ភ្លាមៗ
+            </p>
+          </div>
+        )}
       </div>
     </div>
   );
