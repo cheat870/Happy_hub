@@ -76,7 +76,7 @@ export const createOrder = [
   }),
 ];
 
-/** Confirm VIP payment and activate VIP membership */
+/** Submit VIP payment proof (receipt/ref) for Admin approval via Telegram */
 export const confirmOrder = [
   requireAuth,
   asyncHandler(async (req: Request, res: Response) => {
@@ -100,18 +100,26 @@ export const confirmOrder = [
       transactionId?: string;
     };
 
-    if (order.status !== 'COMPLETED') {
-      await prisma.vipOrder.update({
-        where: { id: order.id },
-        data: {
-          status: 'COMPLETED',
-          receiptUrl: receiptUrl || order.receiptUrl,
-          transactionId: transactionId || order.transactionId,
-        },
+    // If order was already completed, return success
+    if (order.status === 'COMPLETED') {
+      return res.json({
+        success: true,
+        status: 'COMPLETED',
+        message: 'VIP membership is already active!',
+        order,
       });
     }
 
-    // Dispatch instant Telegram alert to Admin
+    const updatedOrder = await prisma.vipOrder.update({
+      where: { id: order.id },
+      data: {
+        status: 'PENDING_APPROVAL',
+        receiptUrl: receiptUrl || order.receiptUrl,
+        transactionId: transactionId || order.transactionId,
+      },
+    });
+
+    // Dispatch instant Telegram alert with Approve & Reject buttons to Admin
     const planConfig = VIP_PLANS[order.plan] || VIP_PLANS.MONTHLY;
     sendTelegramVipAlert({
       userName: user.name || user.username,
@@ -123,45 +131,135 @@ export const confirmOrder = [
       transactionId,
       receiptUrl,
     }).catch((err) => console.error('[VIP Alert Dispatch Error]', err));
-    let newExpiresAt: Date | null = null;
 
-    if (planConfig.durationDays !== null) {
-      const baseDate =
-        user.isVip && user.vipExpiresAt && new Date(user.vipExpiresAt) > new Date()
-          ? new Date(user.vipExpiresAt)
-          : new Date();
-      newExpiresAt = new Date(baseDate.getTime() + planConfig.durationDays * 24 * 60 * 60 * 1000);
-    } else {
-      // Lifetime VIP
-      newExpiresAt = null;
-    }
+    res.json({
+      success: true,
+      status: 'PENDING_APPROVAL',
+      message: 'វិក្កយបត្រត្រូវបានផ្ញើជូន Admin រួចរាល់! សូមរង់ចាំការពិនិត្យ និងអនុម័តពី Admin (ប្រហែល 1-3 នាទី)។',
+      order: {
+        id: updatedOrder.id,
+        status: updatedOrder.status,
+        plan: updatedOrder.plan,
+        amount: updatedOrder.amount,
+      },
+    });
+  }),
+];
 
-    const updatedUser = await prisma.user.update({
+/** Admin or Telegram Bot: Approve VIP Order */
+export const approveOrder = asyncHandler(async (req: Request, res: Response) => {
+  const botSecret = req.headers['x-bot-secret'];
+  const validSecret = process.env.BOT_SECRET || 'happyhub_telegram_secret_2026';
+  const isBot = botSecret === validSecret;
+  const isAdminUser = req.user?.role === 'ADMIN';
+
+  if (!isBot && !isAdminUser) {
+    throw new ApiError(403, 'Unauthorized: Admin or Bot secret required');
+  }
+
+  const orderId = req.params.id;
+  const order = await prisma.vipOrder.findUnique({
+    where: { id: orderId },
+    include: { user: true },
+  });
+
+  if (!order) {
+    throw new ApiError(404, 'VIP order not found');
+  }
+
+  const planConfig = VIP_PLANS[order.plan] || VIP_PLANS.MONTHLY;
+  let newExpiresAt: Date | null = null;
+
+  if (planConfig.durationDays !== null) {
+    const baseDate =
+      order.user.isVip && order.user.vipExpiresAt && new Date(order.user.vipExpiresAt) > new Date()
+        ? new Date(order.user.vipExpiresAt)
+        : new Date();
+    newExpiresAt = new Date(baseDate.getTime() + planConfig.durationDays * 24 * 60 * 60 * 1000);
+  } else {
+    // Lifetime VIP
+    newExpiresAt = null;
+  }
+
+  const [updatedOrder, updatedUser] = await prisma.$transaction([
+    prisma.vipOrder.update({
+      where: { id: order.id },
+      data: { status: 'COMPLETED' },
+    }),
+    prisma.user.update({
       where: { id: order.userId },
       data: {
         isVip: true,
         vipExpiresAt: newExpiresAt,
       },
-    });
+    }),
+  ]);
 
-    // Refresh cookie token if current logged-in user upgraded themselves
-    if (user.id === updatedUser.id) {
-      const token = signToken({ sub: updatedUser.id, role: updatedUser.role });
-      setAuthCookie(res, token);
-    }
+  res.json({
+    success: true,
+    message: `VIP successfully approved for ${updatedUser.name || updatedUser.username}!`,
+    order: updatedOrder,
+    user: toSafeUser(updatedUser, { includeEmail: true }),
+  });
+});
 
-    res.json({
-      success: true,
-      message: 'VIP membership activated successfully! Welcome to HappyHub VIP 👑',
-      user: toSafeUser(updatedUser, { includeEmail: true }),
-      order: {
-        id: order.id,
-        status: 'COMPLETED',
-        plan: order.plan,
+/** Admin or Telegram Bot: Reject VIP Order */
+export const rejectOrder = asyncHandler(async (req: Request, res: Response) => {
+  const botSecret = req.headers['x-bot-secret'];
+  const validSecret = process.env.BOT_SECRET || 'happyhub_telegram_secret_2026';
+  const isBot = botSecret === validSecret;
+  const isAdminUser = req.user?.role === 'ADMIN';
+
+  if (!isBot && !isAdminUser) {
+    throw new ApiError(403, 'Unauthorized: Admin or Bot secret required');
+  }
+
+  const orderId = req.params.id;
+  const order = await prisma.vipOrder.findUnique({
+    where: { id: orderId },
+  });
+
+  if (!order) {
+    throw new ApiError(404, 'VIP order not found');
+  }
+
+  const updatedOrder = await prisma.vipOrder.update({
+    where: { id: order.id },
+    data: { status: 'REJECTED' },
+  });
+
+  res.json({
+    success: true,
+    message: 'VIP order has been rejected',
+    order: updatedOrder,
+  });
+});
+
+/** Get single VIP Order status (for live polling) */
+export const getOrderStatus = asyncHandler(async (req: Request, res: Response) => {
+  const orderId = req.params.id;
+  const order = await prisma.vipOrder.findUnique({
+    where: { id: orderId },
+    include: {
+      user: {
+        select: { id: true, isVip: true, vipExpiresAt: true, username: true },
       },
-    });
-  }),
-];
+    },
+  });
+
+  if (!order) {
+    throw new ApiError(404, 'VIP order not found');
+  }
+
+  res.json({
+    orderId: order.id,
+    status: order.status,
+    plan: order.plan,
+    amount: order.amount,
+    isVip: order.user?.isVip || false,
+    vipExpiresAt: order.user?.vipExpiresAt || null,
+  });
+});
 
 /** Get current user's VIP status and active orders */
 export const getStatus = [

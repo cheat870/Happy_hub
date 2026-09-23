@@ -28,14 +28,24 @@ export async function sendTelegramVipAlert(params: TelegramVipAlertParams): Prom
     `📧 *Email:* \`${userEmail}\``,
     `🆔 *User ID:* \`${userId}\``,
     `📦 *Plan:* ${plan} ($${amount.toFixed(2)} USD)`,
-    `🧾 *Order ID:* \`${orderId.slice(0, 16)}\``,
+    `🧾 *Order ID:* \`${orderId}\``,
     transactionId ? `🔢 *Trans ID / Ref:* \`${transactionId}\`` : '',
     receiptUrl ? `🖼️ *Receipt Slip:* [View Slip](${receiptUrl})` : '',
     '━━━━━━━━━━━━━━━━',
-    '👑 *Status:* Activated VIP Member!',
+    '⏳ *Status:* PENDING ADMIN APPROVAL (រង់ចាំការពិនិត្យ)',
+    '👉 *Action:* សូមចុចប៊ូតុងខាងក្រោមដើម្បីអនុម័ត ឬបដិសេធ',
   ]
     .filter(Boolean)
     .join('\n');
+
+  const replyMarkup = {
+    inline_keyboard: [
+      [
+        { text: '✅ Approve VIP / អនុម័ត', callback_data: `vip_approve:${orderId}` },
+        { text: '❌ Reject / បដិសេធ', callback_data: `vip_reject:${orderId}` },
+      ],
+    ],
+  };
 
   const targets = [ADMIN_ID, LOG_CHANNEL_ID].filter(Boolean);
 
@@ -50,6 +60,7 @@ export async function sendTelegramVipAlert(params: TelegramVipAlertParams): Prom
             photo: receiptUrl,
             caption,
             parse_mode: 'Markdown',
+            reply_markup: replyMarkup,
           }),
         });
         const photoData: any = await photoRes.json();
@@ -63,6 +74,7 @@ export async function sendTelegramVipAlert(params: TelegramVipAlertParams): Prom
           chat_id: chatId,
           text: caption,
           parse_mode: 'Markdown',
+          reply_markup: replyMarkup,
         }),
       });
     } catch (err) {

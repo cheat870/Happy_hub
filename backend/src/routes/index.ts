@@ -76,6 +76,9 @@ router.post('/notifications/read-all', notification.markAllRead);
 // ---------- VIP Membership & KHQR ----------
 router.post('/vip/orders', vip.createOrder);
 router.post('/vip/orders/:id/confirm', vip.confirmOrder);
+router.post('/vip/orders/:id/approve', vip.approveOrder);
+router.post('/vip/orders/:id/reject', vip.rejectOrder);
+router.get('/vip/orders/:id/status', vip.getOrderStatus);
 router.get('/vip/status', vip.getStatus);
 
 // ---------- Admin ----------

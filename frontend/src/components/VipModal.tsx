@@ -51,6 +51,12 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'YEARLY' }: VipModalPr
   const [receiptPreview, setReceiptPreview] = useState<string | null>(null);
   const [transactionId, setTransactionId] = useState<string>('');
 
+  // Admin Telegram verification state
+  const [submittedOrderId, setSubmittedOrderId] = useState<string | null>(null);
+  const [approvalStatus, setApprovalStatus] = useState<'IDLE' | 'PENDING' | 'APPROVED' | 'REJECTED'>('IDLE');
+  const [lastSubmittedPlan, setLastSubmittedPlan] = useState<string>('');
+  const [lastSubmittedAmount, setLastSubmittedAmount] = useState<number>(0);
+
   useEffect(() => {
     if (isOpen && user) {
       setError(null);
@@ -58,12 +64,52 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'YEARLY' }: VipModalPr
       setReceiptFile(null);
       setReceiptPreview(null);
       setTransactionId('');
+      setApprovalStatus('IDLE');
+      setSubmittedOrderId(null);
       api
         .get<VipStatusResponse>('/vip/status')
         .then((res) => setVipStatus(res.data))
         .catch(() => {});
     }
   }, [isOpen, user]);
+
+  // Real-time polling when waiting for Admin Telegram approval
+  useEffect(() => {
+    if (!isOpen || approvalStatus !== 'PENDING' || !submittedOrderId) return;
+
+    let isSubscribed = true;
+    const interval = setInterval(async () => {
+      try {
+        const res = await api.get<{
+          orderId: string;
+          status: string;
+          isVip: boolean;
+        }>(`/vip/orders/${submittedOrderId}/status`);
+
+        if (!isSubscribed) return;
+
+        if (res.data.status === 'COMPLETED' || res.data.isVip) {
+          setApprovalStatus('APPROVED');
+          setSuccessMsg('VIP ត្រូវបានអនុម័តដោយ Admin ជោគជ័យ! សូមស្វាគមន៍មកកាន់ HappyHub VIP 👑');
+          await refreshUser();
+          const statusRes = await api.get<VipStatusResponse>('/vip/status');
+          setVipStatus(statusRes.data);
+          clearInterval(interval);
+        } else if (res.data.status === 'REJECTED') {
+          setApprovalStatus('REJECTED');
+          setError('វិក្កយបត្រត្រូវបានបដិសេធដោយ Admin។ សូមពិនិត្យការផ្ទេរប្រាក់ឡើងវិញ ឬទាក់ទងមកកាន់ Admin។');
+          clearInterval(interval);
+        }
+      } catch {
+        // Silently continue polling
+      }
+    }, 3000);
+
+    return () => {
+      isSubscribed = false;
+      clearInterval(interval);
+    };
+  }, [isOpen, approvalStatus, submittedOrderId, refreshUser]);
 
   if (!isOpen) return null;
 
@@ -98,6 +144,30 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'YEARLY' }: VipModalPr
     }
   };
 
+  const handleCheckStatusNow = async () => {
+    if (!submittedOrderId) return;
+    try {
+      const res = await api.get<{
+        orderId: string;
+        status: string;
+        isVip: boolean;
+      }>(`/vip/orders/${submittedOrderId}/status`);
+
+      if (res.data.status === 'COMPLETED' || res.data.isVip) {
+        setApprovalStatus('APPROVED');
+        setSuccessMsg('VIP ត្រូវបានអនុម័តដោយ Admin ជោគជ័យ! សូមស្វាគមន៍មកកាន់ HappyHub VIP 👑');
+        await refreshUser();
+        const statusRes = await api.get<VipStatusResponse>('/vip/status');
+        setVipStatus(statusRes.data);
+      } else if (res.data.status === 'REJECTED') {
+        setApprovalStatus('REJECTED');
+        setError('វិក្កយបត្រត្រូវបានបដិសេធដោយ Admin។ សូមពិនិត្យការផ្ទេរប្រាក់ឡើងវិញ ឬទាក់ទងមកកាន់ Admin។');
+      }
+    } catch {
+      // Continue polling
+    }
+  };
+
   const handleConfirmPayment = async () => {
     if (!orderData) return;
     setConfirming(true);
@@ -128,25 +198,52 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'YEARLY' }: VipModalPr
         }
       }
 
-      // 2. Confirm order with receipt and transaction ID
-      const res = await api.post(`/vip/orders/${orderData.order.id}/confirm`, {
+      // 2. Submit order for Admin verification
+      const res = await api.post<{
+        success: boolean;
+        status: string;
+        message: string;
+        order?: { id: string; status: string; plan: string; amount: number };
+      }>(`/vip/orders/${orderData.order.id}/confirm`, {
         receiptUrl: uploadedReceiptUrl,
         transactionId: transactionId.trim() || undefined,
       });
 
-      setSuccessMsg(res.data.message || 'VIP membership activated successfully! Welcome to VIP 👑');
-      await refreshUser();
-      const statusRes = await api.get<VipStatusResponse>('/vip/status');
-      setVipStatus(statusRes.data);
-      setOrderData(null);
-      setReceiptFile(null);
-      setReceiptPreview(null);
-      setTransactionId('');
+      const currentOrderId = orderData.order.id;
+      setSubmittedOrderId(currentOrderId);
+      setLastSubmittedPlan(orderData.planName);
+      setLastSubmittedAmount(orderData.amount);
+
+      if (res.data.status === 'COMPLETED') {
+        setApprovalStatus('APPROVED');
+        setSuccessMsg(res.data.message || 'VIP membership activated successfully! Welcome to VIP 👑');
+        await refreshUser();
+        const statusRes = await api.get<VipStatusResponse>('/vip/status');
+        setVipStatus(statusRes.data);
+      } else {
+        // Order submitted, waiting for Admin on Telegram
+        setApprovalStatus('PENDING');
+      }
     } catch (err) {
       setError(errMessage(err, 'Payment verification failed. Please try again.'));
     } finally {
       setConfirming(false);
     }
+  };
+
+  const handleReset = () => {
+    setOrderData(null);
+    setReceiptFile(null);
+    setReceiptPreview(null);
+    setTransactionId('');
+    setApprovalStatus('IDLE');
+    setSubmittedOrderId(null);
+    setError(null);
+  };
+
+  const handleClose = () => {
+    handleReset();
+    onClose();
   };
 
   const handleCopy = (text: string) => {
@@ -171,7 +268,7 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'YEARLY' }: VipModalPr
             </div>
           </div>
           <button
-            onClick={onClose}
+            onClick={handleClose}
             className="p-2 text-neutral-400 hover:text-white rounded-lg hover:bg-neutral-800 transition"
             aria-label="Close"
           >
@@ -182,8 +279,8 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'YEARLY' }: VipModalPr
         {/* Content Body */}
         <div className="p-6 overflow-y-auto space-y-6">
 
-          {/* Active VIP Banner if user already has VIP */}
-          {isVip && !orderData && (
+          {/* Active VIP Banner if user already has VIP and idle */}
+          {isVip && !orderData && approvalStatus === 'IDLE' && (
             <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 flex items-start gap-3">
               <span className="text-2xl">👑</span>
               <div className="text-sm">
@@ -201,17 +298,6 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'YEARLY' }: VipModalPr
             </div>
           )}
 
-          {/* Success Message */}
-          {successMsg && (
-            <div className="p-4 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-sm flex items-center gap-3 animate-fade-in">
-              <span className="text-2xl">🎉</span>
-              <div>
-                <p className="font-bold text-emerald-200">{successMsg}</p>
-                <p className="text-xs text-emerald-400/90 mt-0.5">Your VIP privileges are now active on your account.</p>
-              </div>
-            </div>
-          )}
-
           {/* Error Message */}
           {error && (
             <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs">
@@ -219,8 +305,158 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'YEARLY' }: VipModalPr
             </div>
           )}
 
-          {/* Step 1: Plan Selection */}
-          {!orderData && (
+          {/* ═════════════════════════════════════════════ */}
+          {/* STATE 1: PENDING ADMIN APPROVAL (Telegram)   */}
+          {/* ═════════════════════════════════════════════ */}
+          {approvalStatus === 'PENDING' && (
+            <div className="py-5 px-3 flex flex-col items-center text-center space-y-5 animate-fade-in">
+              {/* Animated Radar Pulse */}
+              <div className="relative flex items-center justify-center w-24 h-24">
+                <div className="absolute inset-0 rounded-full bg-amber-500/20 animate-ping opacity-75" />
+                <div className="absolute inset-2 rounded-full bg-amber-500/30 animate-pulse" />
+                <div className="relative w-16 h-16 rounded-full bg-gradient-to-tr from-amber-500 to-yellow-400 flex items-center justify-center text-3xl shadow-xl shadow-amber-500/30">
+                  ⏳
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-semibold">
+                  <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
+                  <span>កំពុងរង់ចាំការពិនិត្យពី Admin តាម Telegram</span>
+                </div>
+                <h3 className="text-xl font-bold text-white">
+                  វិក្កយបត្រត្រូវបានផ្ញើជូន Admin រួចរាល់!
+                </h3>
+                <p className="text-xs text-neutral-300 max-w-md mx-auto leading-relaxed">
+                  ប្រព័ន្ធបានផ្ញើវិក្កយបត្រ និងព័ត៌មានទៅកាន់ <span className="text-amber-400 font-semibold">Telegram របស់ Admin</span> រួចហើយ។ នៅពេល Admin ចុចប៊ូតុង <strong>[Approve VIP]</strong> នោះគណនីរបស់អ្នកនឹងឡើង VIP ភ្លាមៗ (ប្រហែល ១-៣ នាទី)។
+                </p>
+              </div>
+
+              {/* Order Info Card */}
+              <div className="w-full max-w-md bg-neutral-800/60 rounded-xl p-4 border border-neutral-700/60 text-left space-y-2.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-neutral-400">លេខសម្គាល់ Order:</span>
+                  <span className="font-mono text-white font-semibold">
+                    {submittedOrderId ? `${submittedOrderId.slice(0, 16)}...` : ''}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-neutral-400">កញ្ចប់ VIP:</span>
+                  <span className="text-amber-400 font-bold">{lastSubmittedPlan}</span>
+                </div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-neutral-400">ទឹកប្រាក់ (Amount):</span>
+                  <span className="text-emerald-400 font-bold">${lastSubmittedAmount.toFixed(2)} USD</span>
+                </div>
+                {receiptPreview && (
+                  <div className="pt-2 border-t border-neutral-700/50 flex items-center gap-3">
+                    <img
+                      src={receiptPreview}
+                      alt="Submitted Slip"
+                      className="w-12 h-12 rounded-lg object-cover border border-neutral-600"
+                    />
+                    <div className="text-[11px] text-neutral-400">
+                      <div className="text-neutral-300 font-medium">វិក្កយបត្រដែលបានភ្ជាប់</div>
+                      <div className="text-emerald-400">បានផ្ញើចូល Telegram Admin រួចរាល់ ✓</div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2 text-xs text-neutral-400 animate-pulse">
+                <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                <span>ប្រព័ន្ធកំពុងស្វ័យប្រវត្តិចាប់យកការអនុម័តពី Telegram (Live Listening)...</span>
+              </div>
+
+              <div className="pt-2 flex items-center justify-center gap-3 w-full max-w-md">
+                <button
+                  type="button"
+                  onClick={handleCheckStatusNow}
+                  className="flex-1 py-2.5 px-4 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-white text-xs font-semibold border border-neutral-700 transition flex items-center justify-center gap-1.5"
+                >
+                  <span>🔄</span>
+                  <span>ពិនិត្យស្ថានភាពឥឡូវ (Check Now)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleClose}
+                  className="py-2.5 px-4 rounded-xl bg-neutral-800/40 hover:bg-neutral-800 text-neutral-400 hover:text-white text-xs transition"
+                >
+                  បិទផ្ទាំង
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* ═════════════════════════════════════════════ */}
+          {/* STATE 2: APPROVED CELEBRATION               */}
+          {/* ═════════════════════════════════════════════ */}
+          {approvalStatus === 'APPROVED' && (
+            <div className="py-8 px-4 flex flex-col items-center text-center space-y-5 animate-fade-in">
+              <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-amber-500 to-yellow-400 flex items-center justify-center text-4xl shadow-xl shadow-amber-500/40 animate-bounce">
+                👑
+              </div>
+              <div className="space-y-1.5">
+                <h3 className="text-2xl font-black text-amber-400">
+                  VIP ត្រូវបានអនុម័តជោគជ័យ!
+                </h3>
+                <p className="text-sm font-semibold text-white">
+                  Admin បានពិនិត្យវិក្កយបត្រ និងអនុម័តកញ្ចប់ VIP ជូនអ្នកតាម Telegram រួចរាល់!
+                </p>
+                <p className="text-xs text-neutral-400 max-w-sm mx-auto">
+                  អ្នកអាចទស្សនាវីដេអូគ្រប់កម្រិត និង Download Full HD 1080p ដោយឥតដែនកំណត់។
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleClose}
+                className="py-3 px-8 rounded-xl font-bold text-black bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 hover:from-amber-300 hover:to-yellow-400 transition shadow-lg shadow-amber-500/25"
+              >
+                ✓ រួចរាល់ (បិទផ្ទាំង)
+              </button>
+            </div>
+          )}
+
+          {/* ═════════════════════════════════════════════ */}
+          {/* STATE 3: REJECTED                           */}
+          {/* ═════════════════════════════════════════════ */}
+          {approvalStatus === 'REJECTED' && (
+            <div className="py-8 px-4 flex flex-col items-center text-center space-y-5 animate-fade-in">
+              <div className="w-20 h-20 rounded-full bg-red-500/20 border border-red-500/40 flex items-center justify-center text-4xl shadow-xl">
+                ❌
+              </div>
+              <div className="space-y-1.5">
+                <h3 className="text-xl font-bold text-red-400">
+                  ការស្នើសុំ VIP ត្រូវបានបដិសេធ (Rejected)
+                </h3>
+                <p className="text-xs text-neutral-300 max-w-md mx-auto">
+                  Admin មិនបានរកឃើញទឹកប្រាក់ចូលក្នុងកុង ABA ឬព័ត៌មានវិក្កយបត្រមិនត្រឹមត្រូវ។
+                </p>
+              </div>
+              <div className="flex gap-3">
+                <button
+                  type="button"
+                  onClick={handleReset}
+                  className="py-2.5 px-6 rounded-xl font-bold text-white bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-xs transition"
+                >
+                  🔄 សាកល្បងម្ដងទៀត
+                </button>
+                <button
+                  type="button"
+                  onClick={handleClose}
+                  className="py-2.5 px-6 rounded-xl text-neutral-400 hover:text-white text-xs transition"
+                >
+                  បិទផ្ទាំង
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* ═════════════════════════════════════════════ */}
+          {/* STATE 4: NORMAL FLOW (Plan selection & KHQR) */}
+          {/* ═════════════════════════════════════════════ */}
+          {approvalStatus === 'IDLE' && !orderData && (
             <div className="space-y-4">
               <label className="block text-xs font-semibold uppercase tracking-wider text-neutral-400">
                 Choose Your VIP Plan
@@ -304,7 +540,7 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'YEARLY' }: VipModalPr
           )}
 
           {/* Step 2: KHQR / Bakong Payment Display */}
-          {orderData && (
+          {approvalStatus === 'IDLE' && orderData && (
             <div className="space-y-5 animate-fade-in">
               <div className="flex items-center justify-between">
                 <div>
@@ -511,7 +747,7 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'YEARLY' }: VipModalPr
                   ២. ភ្ជាប់រូបថតវិក្កយបត្រ (Payment Slip) ឬវាយលេខ Transaction ID (បើមាន)
                 </p>
                 <p className="text-[11px] text-neutral-300">
-                  ៣. ចុចប៊ូតុងពណ៌បៃតង <strong>«✓ ផ្ញើវិក្កយបត្រ និងបើក VIP»</strong> ខាងក្រោម ដើម្បីបើក VIP ភ្លាមៗ! វិក្កយបត្រនឹងត្រូវផ្ញើទៅ Admin លើ Telegram ភ្លាម!
+                  ៣. ចុចប៊ូតុងពណ៌បៃតង <strong>«✓ ផ្ញើវិក្កយបត្រជូន Admin ពិនិត្យ»</strong> ខាងក្រោម។ Admin នឹងពិនិត្យលើ Telegram ហើយចុច Approve បើក VIP ជូនអ្នកភ្លាមៗ!
                 </p>
               </div>
             </div>
@@ -520,7 +756,7 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'YEARLY' }: VipModalPr
         </div>
 
         {/* Sticky Bottom Verification Footer */}
-        {orderData && (
+        {approvalStatus === 'IDLE' && orderData && (
           <div className="p-4 bg-neutral-900 border-t border-neutral-800 flex flex-col gap-1.5 shadow-2xl">
             <button
               type="button"
@@ -531,17 +767,17 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'YEARLY' }: VipModalPr
               {confirming ? (
                 <>
                   <span className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin" />
-                  <span>កំពុងបញ្ជូនវិក្កយបត្រ និងបើក VIP...</span>
+                  <span>កំពុងបញ្ជូនវិក្កយបត្រទៅកាន់ Telegram Admin...</span>
                 </>
               ) : (
                 <>
                   <span className="text-lg">✓</span>
-                  <span>ផ្ញើវិក្កយបត្រ និងបើក VIP / Submit & Activate VIP</span>
+                  <span>ផ្ញើវិក្កយបត្រជូន Admin ពិនិត្យ / Submit Slip for Admin Approval</span>
                 </>
               )}
             </button>
             <p className="text-[10px] text-center text-neutral-400">
-              💡 វិក្កយបត្រ និងព័ត៌មាននឹងត្រូវផ្ញើជូនដំណឹងផ្ទាល់ទៅកាន់ Telegram របស់ Admin ភ្លាមៗ
+              💡 វិក្កយបត្រនឹងត្រូវផ្ញើទៅ Telegram Admin ភ្លាមៗ ដើម្បីចុចប៊ូតុង Approve បើក VIP ជូនអ្នក!
             </p>
           </div>
         )}
