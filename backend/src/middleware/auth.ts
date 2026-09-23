@@ -96,5 +96,6 @@ export function csrfHeaderCheck(req: Request, _res: Response, next: NextFunction
   if (safeMethods.has(req.method)) return next();
   if (req.headers.authorization) return next();
   if (req.headers['x-requested-with'] === 'XMLHttpRequest') return next();
+  if (req.headers['x-bot-secret']) return next();
   return next(new ApiError(403, 'Missing CSRF header'));
 }
