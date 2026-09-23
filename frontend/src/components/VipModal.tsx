@@ -47,10 +47,17 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'YEARLY' }: VipModalPr
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
+  const [receiptFile, setReceiptFile] = useState<File | null>(null);
+  const [receiptPreview, setReceiptPreview] = useState<string | null>(null);
+  const [transactionId, setTransactionId] = useState<string>('');
+
   useEffect(() => {
     if (isOpen && user) {
       setError(null);
       setSuccessMsg(null);
+      setReceiptFile(null);
+      setReceiptPreview(null);
+      setTransactionId('');
       api
         .get<VipStatusResponse>('/vip/status')
         .then((res) => setVipStatus(res.data))
@@ -59,6 +66,20 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'YEARLY' }: VipModalPr
   }, [isOpen, user]);
 
   if (!isOpen) return null;
+
+  const handleReceiptSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (file.size > 5 * 1024 * 1024) {
+        setError('រូបភាពធំពេក (ទំហំអតិបរមា 5 MB)');
+        return;
+      }
+      setReceiptFile(file);
+      const reader = new FileReader();
+      reader.onload = () => setReceiptPreview(reader.result as string);
+      reader.readAsDataURL(file);
+    }
+  };
 
   const handleGenerateQR = async () => {
     if (!user) {
@@ -81,13 +102,46 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'YEARLY' }: VipModalPr
     if (!orderData) return;
     setConfirming(true);
     setError(null);
+
+    let uploadedReceiptUrl: string | undefined = undefined;
+
     try {
-      const res = await api.post(`/vip/orders/${orderData.order.id}/confirm`);
-      setSuccessMsg(res.data.message || 'VIP membership activated successfully!');
+      // 1. If user selected a receipt image, upload it via presigned URL
+      if (receiptFile) {
+        try {
+          const presignRes = await api.post<{ uploadUrl: string; publicUrl: string }>('/upload/presigned-url', {
+            kind: 'receipt',
+            fileName: receiptFile.name,
+            fileType: receiptFile.type || 'image/jpeg',
+            fileSize: receiptFile.size,
+          });
+
+          await fetch(presignRes.data.uploadUrl, {
+            method: 'PUT',
+            headers: { 'Content-Type': receiptFile.type || 'image/jpeg' },
+            body: receiptFile,
+          });
+
+          uploadedReceiptUrl = presignRes.data.publicUrl;
+        } catch (uploadErr) {
+          console.warn('[Receipt upload fallback]', uploadErr);
+        }
+      }
+
+      // 2. Confirm order with receipt and transaction ID
+      const res = await api.post(`/vip/orders/${orderData.order.id}/confirm`, {
+        receiptUrl: uploadedReceiptUrl,
+        transactionId: transactionId.trim() || undefined,
+      });
+
+      setSuccessMsg(res.data.message || 'VIP membership activated successfully! Welcome to VIP 👑');
       await refreshUser();
       const statusRes = await api.get<VipStatusResponse>('/vip/status');
       setVipStatus(statusRes.data);
       setOrderData(null);
+      setReceiptFile(null);
+      setReceiptPreview(null);
+      setTransactionId('');
     } catch (err) {
       setError(errMessage(err, 'Payment verification failed. Please try again.'));
     } finally {
@@ -368,6 +422,82 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'YEARLY' }: VipModalPr
                 </div>
               </div>
 
+              {/* Proof of Payment (Receipt Upload & Transaction ID) */}
+              <div className="p-3.5 rounded-xl bg-neutral-800/80 border border-neutral-700/70 space-y-3">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-bold text-white flex items-center gap-1.5">
+                    <span>🧾</span>
+                    <span>ភ្ជាប់វិក្កយបត្រផ្ទេរប្រាក់ (Payment Proof)</span>
+                  </label>
+                  <span className="text-[10px] text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-full font-medium">
+                    ABA / Wing / Bakong
+                  </span>
+                </div>
+
+                {/* File Upload Box */}
+                {!receiptPreview ? (
+                  <label className="flex flex-col items-center justify-center p-3.5 border-2 border-dashed border-neutral-600 hover:border-amber-400 rounded-xl cursor-pointer bg-neutral-900/50 hover:bg-neutral-900/80 transition group">
+                    <span className="text-2xl group-hover:scale-110 transition">📸</span>
+                    <span className="text-xs font-semibold text-neutral-300 mt-1">
+                      ចុចភ្ជាប់រូប Screenshot វិក្កយបត្រ
+                    </span>
+                    <span className="text-[10px] text-neutral-500 mt-0.5">
+                      JPG, PNG, WEBP (Max 5MB)
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleReceiptSelect}
+                      className="hidden"
+                    />
+                  </label>
+                ) : (
+                  <div className="relative flex items-center gap-3 p-2 bg-neutral-900 rounded-xl border border-neutral-700">
+                    <img
+                      src={receiptPreview}
+                      alt="Receipt Preview"
+                      className="w-14 h-14 object-cover rounded-lg border border-neutral-600"
+                    />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-bold text-emerald-400 flex items-center gap-1">
+                        <span>✓</span> <span>បានជ្រើសរើសវិក្កយបត្រ</span>
+                      </p>
+                      <p className="text-[10px] text-neutral-400 truncate mt-0.5">
+                        {receiptFile?.name || 'receipt.jpg'}
+                      </p>
+                      <p className="text-[10px] text-neutral-500">
+                        {receiptFile ? `${(receiptFile.size / 1024).toFixed(1)} KB` : ''}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setReceiptFile(null);
+                        setReceiptPreview(null);
+                      }}
+                      className="p-1.5 text-neutral-400 hover:text-red-400 rounded-lg hover:bg-neutral-800 transition"
+                      title="Remove image"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                )}
+
+                {/* Optional Transaction ID Input */}
+                <div>
+                  <label className="block text-[11px] text-neutral-400 mb-1">
+                    លេខកូដប្រតិបត្តិការ / Transaction ID (ប្រសិនបើមាន)៖
+                  </label>
+                  <input
+                    type="text"
+                    value={transactionId}
+                    onChange={(e) => setTransactionId(e.target.value)}
+                    placeholder="ឧ. 032181623 (Optional)"
+                    className="w-full px-3 py-2 bg-neutral-900 border border-neutral-700 rounded-lg text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-amber-400 transition"
+                  />
+                </div>
+              </div>
+
               {/* Step instructions */}
               <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-200/90 space-y-1">
                 <div className="font-bold text-amber-300 flex items-center gap-1.5">
@@ -378,7 +508,10 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'YEARLY' }: VipModalPr
                   ១. ស្កេន QR កូដ ឬផ្ទេរប្រាក់ទៅកាន់កុង ABA ខាងលើ
                 </p>
                 <p className="text-[11px] text-neutral-300">
-                  ២. ចុចប៊ូតុងពណ៌បៃតង <strong>«✓ ខ្ញុំបានបង់ប្រាក់រួចហើយ / Activate VIP»</strong> ខាងក្រោម ដើម្បីបើក VIP ភ្លាមៗ!
+                  ២. ភ្ជាប់រូបថតវិក្កយបត្រ (Payment Slip) ឬវាយលេខ Transaction ID (បើមាន)
+                </p>
+                <p className="text-[11px] text-neutral-300">
+                  ៣. ចុចប៊ូតុងពណ៌បៃតង <strong>«✓ ផ្ញើវិក្កយបត្រ និងបើក VIP»</strong> ខាងក្រោម ដើម្បីបើក VIP ភ្លាមៗ! វិក្កយបត្រនឹងត្រូវផ្ញើទៅ Admin លើ Telegram ភ្លាម!
                 </p>
               </div>
             </div>
@@ -398,17 +531,17 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'YEARLY' }: VipModalPr
               {confirming ? (
                 <>
                   <span className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin" />
-                  <span>កំពុងផ្ទៀងផ្ទាត់ និងបើក VIP...</span>
+                  <span>កំពុងបញ្ជូនវិក្កយបត្រ និងបើក VIP...</span>
                 </>
               ) : (
                 <>
                   <span className="text-lg">✓</span>
-                  <span>ខ្ញុំបានបង់ប្រាក់រួចហើយ / Activate VIP Now</span>
+                  <span>ផ្ញើវិក្កយបត្រ និងបើក VIP / Submit & Activate VIP</span>
                 </>
               )}
             </button>
             <p className="text-[10px] text-center text-neutral-400">
-              ចុចប៊ូតុងខាងលើនេះ បន្ទាប់ពីផ្ទេរប្រាក់រួច ដើម្បី Unlock VIP ភ្លាមៗ
+              💡 វិក្កយបត្រ និងព័ត៌មាននឹងត្រូវផ្ញើជូនដំណឹងផ្ទាល់ទៅកាន់ Telegram របស់ Admin ភ្លាមៗ
             </p>
           </div>
         )}

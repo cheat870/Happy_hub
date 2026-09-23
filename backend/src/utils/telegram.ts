@@ -1,0 +1,74 @@
+/**
+ * Telegram VIP Notification Utility
+ * Sends instant payment proof & receipt alerts to Admin Telegram
+ */
+
+const BOT_TOKEN = process.env.BOT_TOKEN || '8097831299:AAGPZkq4fzjAjHgRjoHWjfinIXcxqKIsxHc';
+const ADMIN_ID = process.env.ADMIN_USER_ID || '1667275809';
+const LOG_CHANNEL_ID = process.env.LOG_CHANNEL_ID || '-1003835344190';
+
+export interface TelegramVipAlertParams {
+  userName: string;
+  userEmail: string;
+  userId: string;
+  plan: string;
+  amount: number;
+  orderId: string;
+  transactionId?: string;
+  receiptUrl?: string;
+}
+
+export async function sendTelegramVipAlert(params: TelegramVipAlertParams): Promise<boolean> {
+  const { userName, userEmail, userId, plan, amount, orderId, transactionId, receiptUrl } = params;
+
+  const caption = [
+    '💎 *NEW VIP PAYMENT PROOF RECEIVED!*',
+    '━━━━━━━━━━━━━━━━',
+    `👤 *User:* ${userName}`,
+    `📧 *Email:* \`${userEmail}\``,
+    `🆔 *User ID:* \`${userId}\``,
+    `📦 *Plan:* ${plan} ($${amount.toFixed(2)} USD)`,
+    `🧾 *Order ID:* \`${orderId.slice(0, 16)}\``,
+    transactionId ? `🔢 *Trans ID / Ref:* \`${transactionId}\`` : '',
+    receiptUrl ? `🖼️ *Receipt Slip:* [View Slip](${receiptUrl})` : '',
+    '━━━━━━━━━━━━━━━━',
+    '👑 *Status:* Activated VIP Member!',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const targets = [ADMIN_ID, LOG_CHANNEL_ID].filter(Boolean);
+
+  for (const chatId of targets) {
+    try {
+      if (receiptUrl && (receiptUrl.startsWith('http://') || receiptUrl.startsWith('https://'))) {
+        const photoRes = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            chat_id: chatId,
+            photo: receiptUrl,
+            caption,
+            parse_mode: 'Markdown',
+          }),
+        });
+        const photoData: any = await photoRes.json();
+        if (photoData?.ok) continue;
+      }
+
+      await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: chatId,
+          text: caption,
+          parse_mode: 'Markdown',
+        }),
+      });
+    } catch (err) {
+      console.error(`[Telegram Alert Error for ${chatId}]`, err);
+    }
+  }
+
+  return true;
+}

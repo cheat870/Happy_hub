@@ -17,6 +17,7 @@ const KINDS = {
   video: { prefix: 'videos', maxBytes: MAX_VIDEO_BYTES },
   thumbnail: { prefix: 'thumbnails', maxBytes: MAX_IMAGE_BYTES },
   avatar: { prefix: 'avatars', maxBytes: MAX_IMAGE_BYTES },
+  receipt: { prefix: 'receipts', maxBytes: MAX_IMAGE_BYTES },
 } as const;
 
 type Kind = keyof typeof KINDS;
@@ -25,6 +26,7 @@ const MIME_BY_KIND: Record<Kind, string[]> = {
   video: ['video/mp4', 'video/webm', 'video/quicktime'],
   thumbnail: ['image/jpeg', 'image/png', 'image/webp'],
   avatar: ['image/jpeg', 'image/png', 'image/webp'],
+  receipt: ['image/jpeg', 'image/png', 'image/webp'],
 };
 
 function sanitizeFileName(name: string): string {
@@ -33,7 +35,7 @@ function sanitizeFileName(name: string): string {
 }
 
 const presignSchema = z.object({
-  kind: z.enum(['video', 'thumbnail', 'avatar']),
+  kind: z.enum(['video', 'thumbnail', 'avatar', 'receipt']),
   fileName: z.string().min(1).max(255),
   fileType: z.string().min(3).max(100),
   fileSize: z.number().int().positive(),

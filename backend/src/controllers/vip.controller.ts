@@ -9,6 +9,7 @@ import { toSafeUser } from '../utils/serializers';
 import { generateKhqrPayload } from '../utils/khqr';
 import { signToken } from '../utils/jwt';
 import { setAuthCookie } from '../middleware/auth';
+import { sendTelegramVipAlert } from '../utils/telegram';
 
 const VIP_PLANS: Record<string, { name: string; amount: number; durationDays: number | null }> = {
   MONTHLY: { name: 'VIP Monthly (1 Month)', amount: 1.0, durationDays: 30 },
@@ -94,15 +95,34 @@ export const confirmOrder = [
       throw new ApiError(403, 'Forbidden');
     }
 
+    const { receiptUrl, transactionId } = (req.body || {}) as {
+      receiptUrl?: string;
+      transactionId?: string;
+    };
+
     if (order.status !== 'COMPLETED') {
       await prisma.vipOrder.update({
         where: { id: order.id },
-        data: { status: 'COMPLETED' },
+        data: {
+          status: 'COMPLETED',
+          receiptUrl: receiptUrl || order.receiptUrl,
+          transactionId: transactionId || order.transactionId,
+        },
       });
     }
 
-    // Calculate VIP expiration date
+    // Dispatch instant Telegram alert to Admin
     const planConfig = VIP_PLANS[order.plan] || VIP_PLANS.MONTHLY;
+    sendTelegramVipAlert({
+      userName: user.name || user.username,
+      userEmail: user.email,
+      userId: user.id,
+      plan: planConfig.name,
+      amount: order.amount,
+      orderId: order.id,
+      transactionId,
+      receiptUrl,
+    }).catch((err) => console.error('[VIP Alert Dispatch Error]', err));
     let newExpiresAt: Date | null = null;
 
     if (planConfig.durationDays !== null) {
