@@ -50,6 +50,7 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'YEARLY' }: VipModalPr
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [receiptPreview, setReceiptPreview] = useState<string | null>(null);
   const [transactionId, setTransactionId] = useState<string>('');
+  const [telegramContact, setTelegramContact] = useState<string>('');
 
   // Admin Telegram verification state
   const [submittedOrderId, setSubmittedOrderId] = useState<string | null>(null);
@@ -64,6 +65,7 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'YEARLY' }: VipModalPr
       setReceiptFile(null);
       setReceiptPreview(null);
       setTransactionId('');
+      setTelegramContact('');
       setApprovalStatus('IDLE');
       setSubmittedOrderId(null);
       api
@@ -207,6 +209,7 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'YEARLY' }: VipModalPr
       }>(`/vip/orders/${orderData.order.id}/confirm`, {
         receiptUrl: uploadedReceiptUrl,
         transactionId: transactionId.trim() || undefined,
+        telegramContact: telegramContact.trim() || undefined,
       });
 
       const currentOrderId = orderData.order.id;
@@ -236,6 +239,7 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'YEARLY' }: VipModalPr
     setReceiptFile(null);
     setReceiptPreview(null);
     setTransactionId('');
+    setTelegramContact('');
     setApprovalStatus('IDLE');
     setSubmittedOrderId(null);
     setError(null);
@@ -729,6 +733,21 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'YEARLY' }: VipModalPr
                     value={transactionId}
                     onChange={(e) => setTransactionId(e.target.value)}
                     placeholder="ឧ. 032181623 (Optional)"
+                    className="w-full px-3 py-2 bg-neutral-900 border border-neutral-700 rounded-lg text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-amber-400 transition"
+                  />
+                </div>
+
+                {/* Optional Telegram Username Input */}
+                <div>
+                  <label className="block text-[11px] text-neutral-400 mb-1 flex items-center justify-between">
+                    <span>Telegram Username ឬ Phone (ដើម្បីឱ្យ Bot ផ្ញើដំណឹងប្រាប់)៖</span>
+                    <span className="text-[10px] text-amber-400">Optional</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={telegramContact}
+                    onChange={(e) => setTelegramContact(e.target.value)}
+                    placeholder="ឧ. @myusername ឬ 012345678"
                     className="w-full px-3 py-2 bg-neutral-900 border border-neutral-700 rounded-lg text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-amber-400 transition"
                   />
                 </div>

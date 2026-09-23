@@ -10,6 +10,7 @@ import { generateKhqrPayload } from '../utils/khqr';
 import { signToken } from '../utils/jwt';
 import { setAuthCookie } from '../middleware/auth';
 import { sendTelegramVipAlert } from '../utils/telegram';
+import { sendVipApprovedEmail } from '../services/email.service';
 
 const VIP_PLANS: Record<string, { name: string; amount: number; durationDays: number | null }> = {
   MONTHLY: { name: 'VIP Monthly (1 Month)', amount: 1.0, durationDays: 30 },
@@ -95,9 +96,10 @@ export const confirmOrder = [
       throw new ApiError(403, 'Forbidden');
     }
 
-    const { receiptUrl, transactionId } = (req.body || {}) as {
+    const { receiptUrl, transactionId, telegramContact } = (req.body || {}) as {
       receiptUrl?: string;
       transactionId?: string;
+      telegramContact?: string;
     };
 
     // If order was already completed, return success
@@ -110,12 +112,17 @@ export const confirmOrder = [
       });
     }
 
+    const combinedRef = [
+      transactionId ? `Ref: ${transactionId}` : '',
+      telegramContact ? `TG: ${telegramContact}` : '',
+    ].filter(Boolean).join(' | ');
+
     const updatedOrder = await prisma.vipOrder.update({
       where: { id: order.id },
       data: {
         status: 'PENDING_APPROVAL',
         receiptUrl: receiptUrl || order.receiptUrl,
-        transactionId: transactionId || order.transactionId,
+        transactionId: combinedRef || transactionId || order.transactionId,
       },
     });
 
@@ -128,8 +135,9 @@ export const confirmOrder = [
       plan: planConfig.name,
       amount: order.amount,
       orderId: order.id,
-      transactionId,
+      transactionId: combinedRef || transactionId,
       receiptUrl,
+      telegramContact,
     }).catch((err) => console.error('[VIP Alert Dispatch Error]', err));
 
     res.json({
@@ -194,6 +202,11 @@ export const approveOrder = asyncHandler(async (req: Request, res: Response) => 
       },
     }),
   ]);
+
+  // Dispatch email notification to the user
+  sendVipApprovedEmail(updatedUser.email, updatedUser.name || updatedUser.username, planConfig.name).catch((err) =>
+    console.error('[VIP Approved Email Error]', err)
+  );
 
   res.json({
     success: true,

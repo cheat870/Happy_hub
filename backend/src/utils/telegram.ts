@@ -16,10 +16,11 @@ export interface TelegramVipAlertParams {
   orderId: string;
   transactionId?: string;
   receiptUrl?: string;
+  telegramContact?: string;
 }
 
 export async function sendTelegramVipAlert(params: TelegramVipAlertParams): Promise<boolean> {
-  const { userName, userEmail, userId, plan, amount, orderId, transactionId, receiptUrl } = params;
+  const { userName, userEmail, userId, plan, amount, orderId, transactionId, receiptUrl, telegramContact } = params;
 
   const caption = [
     '💎 *NEW VIP PAYMENT PROOF RECEIVED!*',
@@ -27,6 +28,7 @@ export async function sendTelegramVipAlert(params: TelegramVipAlertParams): Prom
     `👤 *User:* ${userName}`,
     `📧 *Email:* \`${userEmail}\``,
     `🆔 *User ID:* \`${userId}\``,
+    telegramContact ? `📱 *Telegram:* \`${telegramContact}\`` : '',
     `📦 *Plan:* ${plan} ($${amount.toFixed(2)} USD)`,
     `🧾 *Order ID:* \`${orderId}\``,
     transactionId ? `🔢 *Trans ID / Ref:* \`${transactionId}\`` : '',

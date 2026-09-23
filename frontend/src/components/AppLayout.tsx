@@ -308,12 +308,30 @@ function BottomNav() {
 }
 
 export function AppLayout(): ReactNode {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
+  const { toast } = useToast();
   const { theme, toggle } = useTheme();
   const location = useLocation();
   const unread = useUnreadCount(Boolean(user));
   const [vipModalOpen, setVipModalOpen] = useState(false);
   const isAuthRoute = ['/login', '/register', '/forgot-password', '/reset-password'].includes(location.pathname);
+
+  // Background polling to catch live Admin VIP approval while browsing
+  useEffect(() => {
+    if (!user || user.isVip) return;
+    const interval = setInterval(async () => {
+      try {
+        const res = await api.get<{ isVip: boolean }>('/vip/status');
+        if (res.data?.isVip) {
+          await refreshUser();
+          toast('🎉 អបអរសាទរ! គណនីរបស់អ្នកត្រូវបាន Admin អនុម័តឡើង VIP ជោគជ័យ! 👑', 'success');
+        }
+      } catch {
+        // silent
+      }
+    }, 15000);
+    return () => clearInterval(interval);
+  }, [user, refreshUser, toast]);
 
   if (isAuthRoute) {
     return <Outlet />;
