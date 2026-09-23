@@ -6,7 +6,7 @@ import { useToast } from '../context/ToastContext';
 import { errMessage } from '../services/api';
 
 export function RegisterPage() {
-  const { register } = useAuth();
+  const { register, quickLogin } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
   const [firstName, setFirstName] = useState('');
@@ -15,6 +15,7 @@ export function RegisterPage() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [busy, setBusy] = useState(false);
+  const [quickBusy, setQuickBusy] = useState(false);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -40,6 +41,19 @@ export function RegisterPage() {
     }
   };
 
+  const handleQuickLogin = async () => {
+    setQuickBusy(true);
+    try {
+      await quickLogin();
+      toast('Welcome to HappyHub! ⚡ បង្កើតគណនីជោគជ័យ', 'success');
+      navigate('/', { replace: true });
+    } catch (err) {
+      toast(errMessage(err, 'Quick sign up failed'), 'error');
+    } finally {
+      setQuickBusy(false);
+    }
+  };
+
   return (
     <AuthCard
       mode="register"
@@ -53,6 +67,22 @@ export function RegisterPage() {
         </>
       }
     >
+      {/* 1-Click Fast Instant Registration */}
+      <div className="mx-auto max-w-[560px] mb-5">
+        <button
+          type="button"
+          onClick={handleQuickLogin}
+          disabled={quickBusy}
+          className="w-full py-3 px-4 rounded-xl font-bold text-black bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 hover:from-amber-300 hover:to-yellow-400 active:scale-[0.98] transition shadow-lg shadow-amber-500/25 flex items-center justify-center gap-2"
+        >
+          <span>⚡</span>
+          <span>{quickBusy ? 'កំពុងបង្កើតគណនី...' : 'ចុះឈ្មោះរហ័ស 1-Click (មិនបាច់ផ្ទៀងផ្ទាត់)'}</span>
+        </button>
+      </div>
+
+      <div className="mx-auto max-w-[560px] mb-5">
+        <Divider label="ឬ បង្កើតដោយបំពេញព័ត៌មាន" />
+      </div>
       <form onSubmit={submit} className="mx-auto max-w-[560px] space-y-5">
         <div className="grid gap-5 sm:grid-cols-2">
           <AuthInput

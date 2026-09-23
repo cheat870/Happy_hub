@@ -19,6 +19,7 @@ const router = Router();
 // ---------- Auth ----------
 router.post('/auth/register', authLimiter, auth.register);
 router.post('/auth/login', authLimiter, auth.login);
+router.post('/auth/quick-login', authLimiter, auth.quickLogin);
 router.post('/auth/logout', auth.logout);
 router.get('/auth/me', auth.me);
 router.get('/auth/google', authLimiter, auth.googleStart);

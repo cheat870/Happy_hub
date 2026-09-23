@@ -18,6 +18,7 @@ interface AuthContextValue {
   refreshUser: () => Promise<SafeUser | null>;
   login: (email: string, password: string) => Promise<SafeUser>;
   register: (input: { email: string; password: string; name: string; username?: string }) => Promise<SafeUser>;
+  quickLogin: () => Promise<SafeUser>;
   logout: () => Promise<void>;
   signInWithGoogle: () => void;
 }
@@ -76,6 +77,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     []
   );
 
+  const quickLogin = useCallback(async () => {
+    const res = await api.post('/auth/quick-login');
+    if (res.data?.token) {
+      localStorage.setItem('vh_token', res.data.token);
+    }
+    setUser(res.data.user);
+    return res.data.user as SafeUser;
+  }, []);
+
   const logout = useCallback(async () => {
     try {
       await api.post('/auth/logout');
@@ -122,8 +132,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [user]);
 
   const value = useMemo(
-    () => ({ user, loading, isVip, setUser, refreshUser, login, register, logout, signInWithGoogle }),
-    [user, loading, isVip, refreshUser, login, register, logout, signInWithGoogle]
+    () => ({ user, loading, isVip, setUser, refreshUser, login, register, quickLogin, logout, signInWithGoogle }),
+    [user, loading, isVip, refreshUser, login, register, quickLogin, logout, signInWithGoogle]
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

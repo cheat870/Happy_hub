@@ -6,13 +6,14 @@ import { useToast } from '../context/ToastContext';
 import { errMessage } from '../services/api';
 
 export function LoginPage() {
-  const { login } = useAuth();
+  const { login, quickLogin } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
+  const [quickBusy, setQuickBusy] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -40,6 +41,20 @@ export function LoginPage() {
     }
   };
 
+  const handleQuickLogin = async () => {
+    setQuickBusy(true);
+    try {
+      await quickLogin();
+      toast('Welcome to HappyHub! ⚡ ចូលប្រើជោគជ័យ', 'success');
+      const from = (location.state as { from?: string } | null)?.from;
+      navigate(from ?? '/', { replace: true });
+    } catch (err) {
+      toast(errMessage(err, 'Quick sign in failed'), 'error');
+    } finally {
+      setQuickBusy(false);
+    }
+  };
+
   return (
     <AuthCard
       mode="login"
@@ -53,18 +68,35 @@ export function LoginPage() {
         </>
       }
     >
+      {/* 1-Click Fast Instant Login - No verification required */}
+      <div className="mx-auto max-w-[560px] mb-5">
+        <button
+          type="button"
+          onClick={handleQuickLogin}
+          disabled={quickBusy}
+          className="w-full py-3 px-4 rounded-xl font-bold text-black bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 hover:from-amber-300 hover:to-yellow-400 active:scale-[0.98] transition shadow-lg shadow-amber-500/25 flex items-center justify-center gap-2"
+        >
+          <span>⚡</span>
+          <span>{quickBusy ? 'កំពុងបង្កើតគណនី...' : 'ចូលរហ័ស 1-Click (មិនបាច់ផ្ទៀងផ្ទាត់)'}</span>
+        </button>
+      </div>
+
+      <div className="mx-auto max-w-[560px] mb-5">
+        <Divider label="ឬ ចូលដោយប្រើគណនី" />
+      </div>
+
       <form onSubmit={submit} className="mx-auto max-w-[560px] space-y-6">
         <AuthInput
           icon="email"
-          type="email"
-          placeholder="Email Address"
+          type="text"
+          placeholder="Email Address or Username / អ៊ីមែល ឬ ឈ្មោះអ្នកប្រើ"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
-          autoComplete="email"
+          autoComplete="username"
         />
         <AuthPasswordInput
-          placeholder="Password"
+          placeholder="Password / ពាក្យសម្ងាត់"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required

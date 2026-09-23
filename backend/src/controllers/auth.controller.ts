@@ -29,7 +29,7 @@ const registerSchema = z.object({
 });
 
 const loginSchema = z.object({
-  email: z.string().email('Enter a valid email address'),
+  email: z.string().trim().min(1, 'Email or username is required'),
   password: z.string().min(1, 'Password is required'),
 });
 
@@ -103,11 +103,19 @@ export const login = [
   validateBody(loginSchema),
   asyncHandler(async (req: Request, res: Response) => {
     const { email, password } = req.body as z.infer<typeof loginSchema>;
-    let user = await prisma.user.findUnique({ where: { email: email.toLowerCase() } });
+    const normalized = email.toLowerCase().trim();
+    let user = await prisma.user.findFirst({
+      where: {
+        OR: [
+          { email: normalized },
+          { username: normalized },
+        ],
+      },
+    });
     // Run a hash even when the user is missing to reduce timing oracles.
     const hash = user?.passwordHash ?? '$2b$12$invalidinvalidinvalidinvalidinvalidinvalidinvalidinv';
     const ok = await verifyPassword(password, hash);
-    if (!user || !ok) throw new ApiError(401, 'Invalid email or password');
+    if (!user || !ok) throw new ApiError(401, 'Invalid email, username or password');
     if (user.banned) throw new ApiError(403, 'This account has been banned');
 
     if (user.role !== 'ADMIN' && (isOwnerAdmin(user.email) || isOwnerAdmin(user.username))) {
@@ -118,6 +126,32 @@ export const login = [
     res.json({ user: toSafeUser(user, { includeEmail: true }), token });
   }),
 ];
+
+/** Fast 1-click login without requiring email verification or Google prompts. */
+export const quickLogin = asyncHandler(async (_req: Request, res: Response) => {
+  const randomSuffix = crypto.randomBytes(3).toString('hex');
+  const username = `user_${randomSuffix}`;
+  const email = `guest_${randomSuffix}@happyhub.vip`;
+  const randomPw = crypto.randomBytes(16).toString('hex');
+  const passwordHash = await hashPassword(randomPw);
+
+  const user = await prisma.user.create({
+    data: {
+      email,
+      name: `Member ${randomSuffix.toUpperCase()}`,
+      username,
+      passwordHash,
+      role: 'USER',
+    },
+  });
+
+  const token = issueSession(res, user);
+  res.json({
+    ok: true,
+    user: toSafeUser(user, { includeEmail: true }),
+    token,
+  });
+});
 
 export const logout = asyncHandler(async (_req: Request, res: Response) => {
   clearAuthCookie(res);
