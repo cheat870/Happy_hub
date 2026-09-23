@@ -111,7 +111,7 @@ export function WatchPage() {
   if (!video) return <Spinner className="min-h-[50vh]" />;
 
   const isOwner = user?.id === video.userId;
-  const canDelete = Boolean(user && (user.id === video.userId || user.role === 'ADMIN'));
+  const canDelete = Boolean(user && user.role === 'ADMIN');
 
   const handleDeleteVideo = async () => {
     if (!video) return;
@@ -153,8 +153,8 @@ export function WatchPage() {
           src={video.videoUrl}
           poster={video.thumbnailUrl ?? undefined}
           title={video.title}
-          isVipOnly={video.isVipOnly}
-          isLocked={video.isLocked}
+          isVipOnly={true}
+          isLocked={Boolean(video.isLocked || (!isVip && !isOwner))}
           onPlay={recordView}
           onOpenVipModal={() => setVipModalOpen(true)}
         />

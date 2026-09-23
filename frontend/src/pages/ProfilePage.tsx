@@ -213,7 +213,7 @@ export function ProfilePage() {
       </div>
       <PagedVideoGrid
         path={`/users/${encodeURIComponent(user.username)}`}
-        forceCanDelete={isOwner}
+        forceCanDelete={me?.role === 'ADMIN'}
         emptyTitle={isOwner ? 'You have not uploaded any videos yet' : 'No videos yet'}
         emptyMessage={
           isOwner

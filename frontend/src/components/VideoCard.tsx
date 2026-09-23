@@ -24,10 +24,7 @@ export function VideoCard({
   const [isHovered, setIsHovered] = useState(false);
   const hoverTimeoutRef = useRef<any>(null);
 
-  const canDelete = Boolean(
-    forceCanDelete ||
-      (user && (user.id === video.userId || user.id === video.user?.id || user.role === 'ADMIN'))
-  );
+  const canDelete = Boolean(user && user.role === 'ADMIN');
 
   const handleMouseEnter = () => {
     if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);

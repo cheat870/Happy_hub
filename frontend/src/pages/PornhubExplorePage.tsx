@@ -4,20 +4,45 @@ import { api } from '../services/api';
 import type { PornhubVideo } from '../types';
 import { PornhubCard } from '../components/PornhubCard';
 
-const CATEGORIES = [
-  { id: 'trending', label: 'Trending 🔥', query: 'trending' },
-  { id: 'japanese', label: 'Japanese 🇯🇵', query: 'japanese' },
-  { id: 'asian', label: 'Asian 🌸', query: 'asian' },
-  { id: 'amateur', label: 'Amateur 🎥', query: 'amateur' },
-  { id: 'verified', label: 'Verified Amateurs 🌟', query: 'verified amateurs' },
-  { id: 'cosplay', label: 'Cosplay 🎭', query: 'cosplay' },
-  { id: 'blowjob', label: 'Blowjob 💋', query: 'blowjob' },
-  { id: 'milf', label: 'MILF 👠', query: 'milf' },
-  { id: 'hentai', label: 'Anime / Hentai 🎨', query: 'hentai' },
-  { id: 'romantic', label: 'Romantic 💕', query: 'romantic' },
-  { id: 'college', label: 'College 🎓', query: 'college' },
-  { id: 'pov', label: 'POV 👀', query: 'pov' },
-  { id: 'vr', label: 'VR 360 🥽', query: 'vr' },
+const COUNTRIES = [
+  { id: 'khmer', label: '🇰🇭 Cambodia (ខ្មែរ)', query: 'khmer' },
+  { id: 'japanese', label: '🇯🇵 Japan (ជប៉ុន JAV)', query: 'japanese' },
+  { id: 'thai', label: '🇹🇭 Thailand (ថៃ)', query: 'thai' },
+  { id: 'vietnamese', label: '🇻🇳 Vietnam (វៀតណាម)', query: 'vietnamese' },
+  { id: 'pinay', label: '🇵🇭 Philippines (Pinay)', query: 'pinay' },
+  { id: 'korean', label: '🇰🇷 Korea (កូរ៉េ)', query: 'korean' },
+  { id: 'chinese', label: '🇨🇳 China (ចិន)', query: 'chinese' },
+  { id: 'american', label: '🇺🇸 USA (អាមេរិក)', query: 'american' },
+  { id: 'russian', label: '🇷🇺 Russia (រុស្ស៊ី)', query: 'russian' },
+  { id: 'british', label: '🇬🇧 UK (អង់គ្លេស)', query: 'british' },
+  { id: 'french', label: '🇫🇷 France (បារាំង)', query: 'french' },
+  { id: 'german', label: '🇩🇪 Germany (អាល្លឺម៉ង់)', query: 'german' },
+  { id: 'italian', label: '🇮🇹 Italy (អ៊ីតាលី)', query: 'italian' },
+  { id: 'spanish', label: '🇪🇸 Spain (អេស្ប៉ាញ)', query: 'spanish' },
+  { id: 'brazilian', label: '🇧🇷 Brazil (ប្រេស៊ីល)', query: 'brazilian' },
+  { id: 'indian', label: '🇮🇳 India (ឥណ្ឌា Desi)', query: 'indian' },
+  { id: 'latina', label: '💃 Latina (ឡាទីន)', query: 'latina' },
+  { id: 'european', label: '🇪🇺 Europe (អឺរ៉ុប)', query: 'european' },
+  { id: 'arab', label: '🇦🇪 Arab (អារ៉ាប់)', query: 'arab' },
+  { id: 'asian', label: '🌸 Asian (អាស៊ី)', query: 'asian' },
+];
+
+const GENRES = [
+  { id: 'trending', label: '🔥 Trending', query: 'trending' },
+  { id: 'verified', label: '🌟 Verified Amateurs', query: 'verified amateurs' },
+  { id: 'amateur', label: '🎥 Real Amateur', query: 'amateur' },
+  { id: 'jav', label: '🎬 JAV Uncensored', query: 'jav uncensored' },
+  { id: 'cosplay', label: '🎭 Cosplay', query: 'cosplay' },
+  { id: 'blowjob', label: '💋 Blowjob', query: 'blowjob' },
+  { id: 'milf', label: '👠 MILF', query: 'milf' },
+  { id: 'hentai', label: '🎨 Anime / Hentai', query: 'hentai' },
+  { id: 'college', label: '🎓 College', query: 'college' },
+  { id: 'romantic', label: '💕 Romantic', query: 'romantic' },
+  { id: 'pov', label: '👀 POV', query: 'pov' },
+  { id: 'massage', label: '💆 Massage Oil', query: 'massage' },
+  { id: 'vr', label: '🥽 VR 360', query: 'vr' },
+  { id: 'big-ass', label: '🍑 Big Ass', query: 'big ass' },
+  { id: 'big-tits', label: '🍈 Big Tits', query: 'big tits' },
 ];
 
 const ORDERS = [
@@ -75,7 +100,7 @@ export function PornhubExplorePage() {
     setSearchParams({ q: query, page: '1', ordering: orderParam });
   };
 
-  const handleCategoryClick = (query: string) => {
+  const handleSelectQuery = (query: string) => {
     setInputQ(query === 'trending' ? '' : query);
     setSearchParams({ q: query, page: '1', ordering: orderParam });
   };
@@ -105,7 +130,7 @@ export function PornhubExplorePage() {
             Pornhub Live Hub
           </h1>
           <p className="mt-1 text-xs text-zinc-400">
-            ស្វែងរក និងទស្សនាវីដេអូរាប់លានភ្លាមៗ គ្មានដែនកំណត់ ជាមួយ Embed Stream ល្បឿនលឿន!
+            ស្វែងរក និងទស្សនាវីដេអូរាប់លានភ្លាមៗ គ្រប់ប្រទេស គ្មានដែនកំណត់ ជាមួយ Embed Stream ល្បឿនលឿន!
           </p>
         </div>
 
@@ -115,7 +140,7 @@ export function PornhubExplorePage() {
             type="text"
             value={inputQ}
             onChange={(e) => setInputQ(e.target.value)}
-            placeholder="Search Pornhub (e.g. japanese, amateur)..."
+            placeholder="Search Pornhub (e.g. khmer, japanese, amateur)..."
             className="w-full rounded-l-xl border border-zinc-700 bg-zinc-900/90 px-4 py-2 text-sm text-white placeholder-zinc-500 outline-none focus:border-amber-500"
           />
           <button
@@ -127,30 +152,63 @@ export function PornhubExplorePage() {
         </form>
       </div>
 
-      {/* Category Chips Carousel */}
-      <div className="mb-4 flex gap-2 overflow-x-auto pb-1 scrollbar-none">
-        {CATEGORIES.map((cat) => {
-          const isActive = qParam.toLowerCase() === cat.query.toLowerCase();
-          return (
-            <button
-              key={cat.id}
-              onClick={() => handleCategoryClick(cat.query)}
-              className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition ${
-                isActive
-                  ? 'bg-amber-500 text-black shadow-md'
-                  : 'bg-zinc-200 text-zinc-700 hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700'
-              }`}
-            >
-              {cat.label}
-            </button>
-          );
-        })}
+      {/* Country Chips (គ្រប់ប្រទេស) */}
+      <div className="mb-3">
+        <div className="mb-1.5 flex items-center gap-2 text-xs font-bold text-zinc-600 dark:text-zinc-300">
+          <span className="text-sm">🌍</span>
+          <span>ជ្រើសរើសតាមប្រទេស (Countries):</span>
+        </div>
+        <div className="flex gap-2 overflow-x-auto pb-1.5 scrollbar-none">
+          {COUNTRIES.map((c) => {
+            const isActive = qParam.toLowerCase() === c.query.toLowerCase();
+            return (
+              <button
+                key={c.id}
+                onClick={() => handleSelectQuery(c.query)}
+                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                  isActive
+                    ? 'bg-amber-500 text-black shadow-md font-bold scale-[1.02]'
+                    : 'bg-zinc-200 text-zinc-700 hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700'
+                }`}
+              >
+                {c.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Genre / Category Chips (ប្រភេទរឿងពេញនិយម) */}
+      <div className="mb-4">
+        <div className="mb-1.5 flex items-center gap-2 text-xs font-bold text-zinc-600 dark:text-zinc-300">
+          <span className="text-sm">🔥</span>
+          <span>ប្រភេទពេញនិយម (Popular Categories):</span>
+        </div>
+        <div className="flex gap-2 overflow-x-auto pb-1.5 scrollbar-none">
+          {GENRES.map((g) => {
+            const isActive = qParam.toLowerCase() === g.query.toLowerCase();
+            return (
+              <button
+                key={g.id}
+                onClick={() => handleSelectQuery(g.query)}
+                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                  isActive
+                    ? 'bg-amber-500 text-black shadow-md font-bold scale-[1.02]'
+                    : 'bg-zinc-200 text-zinc-700 hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700'
+                }`}
+              >
+                {g.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Filter / Sort Bar */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-pink-200 pb-3 dark:border-pink-900/40">
         <div className="text-sm font-medium text-zinc-600 dark:text-zinc-400">
           Showing results for: <span className="font-bold text-zinc-900 dark:text-white capitalize">"{qParam}"</span>
+          {videos.length > 0 && <span className="ml-2 text-xs text-amber-500 font-semibold">({videos.length} videos)</span>}
         </div>
 
         <div className="flex items-center gap-1.5 text-xs">
@@ -174,7 +232,7 @@ export function PornhubExplorePage() {
       {/* Loading Skeletons */}
       {loading && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
-          {Array.from({ length: 12 }).map((_, i) => (
+          {Array.from({ length: 15 }).map((_, i) => (
             <div key={i} className="animate-pulse">
               <div className="aspect-video w-full rounded-xl bg-zinc-300 dark:bg-zinc-800" />
               <div className="mt-2 h-4 w-3/4 rounded bg-zinc-300 dark:bg-zinc-800" />
@@ -189,7 +247,7 @@ export function PornhubExplorePage() {
         <div className="my-12 text-center">
           <p className="text-sm text-red-500">{error}</p>
           <button
-            onClick={() => handleCategoryClick('trending')}
+            onClick={() => handleSelectQuery('trending')}
             className="mt-4 rounded-xl bg-amber-500 px-4 py-2 text-xs font-semibold text-black hover:bg-amber-400"
           >
             Reset to Trending
@@ -213,10 +271,10 @@ export function PornhubExplorePage() {
             No videos found for "{qParam}"
           </p>
           <p className="mt-1 text-xs text-zinc-500">
-            Try searching a different category or broad keyword.
+            Try selecting a different country or category.
           </p>
           <button
-            onClick={() => handleCategoryClick('trending')}
+            onClick={() => handleSelectQuery('trending')}
             className="mt-4 rounded-xl bg-amber-500 px-4 py-2 text-xs font-semibold text-black hover:bg-amber-400"
           >
             Explore Trending Videos

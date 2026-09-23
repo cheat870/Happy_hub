@@ -102,8 +102,26 @@ export const listVideos = [
       likedIds = new Set(likes.map((l) => l.videoId));
     }
 
+    const isVipUser = Boolean(
+      req.user && (
+        req.user.role === 'ADMIN' ||
+        isUserVipActive(req.user)
+      )
+    );
+
     res.json({
-      items: videos.map((v) => toSafeVideo({ ...v, likedByMe: likedIds.has(v.id) })),
+      items: videos.map((v) => {
+        const canAccess = Boolean(isVipUser || (req.user && req.user.id === v.userId));
+        return {
+          ...toSafeVideo({
+            ...v,
+            videoUrl: canAccess ? v.videoUrl : '',
+            likedByMe: likedIds.has(v.id),
+          }),
+          isLocked: !canAccess,
+          isVipOnly: true,
+        };
+      }),
       pagination: { page, limit, total, hasMore: skip + videos.length < total },
     });
   }),
@@ -165,23 +183,35 @@ export const listShorts = [
       followingIds = new Set(follows.map((f) => f.followingId));
     }
 
+    const isVipUser = Boolean(
+      req.user && (
+        req.user.role === 'ADMIN' ||
+        isUserVipActive(req.user)
+      )
+    );
+
     res.json({
-      items: videos.map((v) => ({
-        ...toSafeVideo({
-          ...v,
-          likedByMe: likedIds.has(v.id),
-          user: {
-            id: v.user.id,
-            username: v.user.username,
-            name: v.user.name,
-            avatarUrl: v.user.avatarUrl,
-            isVip: v.user.role === 'ADMIN' || Boolean(v.user.isVip),
-            followersCount: v.user._count?.followers ?? 0,
-            isFollowing: followingIds.has(v.userId),
-          },
-        }),
-        isVipOnly: Boolean(v.isVipOnly),
-      })),
+      items: videos.map((v) => {
+        const canAccess = Boolean(isVipUser || (req.user && req.user.id === v.userId));
+        return {
+          ...toSafeVideo({
+            ...v,
+            videoUrl: canAccess ? v.videoUrl : '',
+            likedByMe: likedIds.has(v.id),
+            user: {
+              id: v.user.id,
+              username: v.user.username,
+              name: v.user.name,
+              avatarUrl: v.user.avatarUrl,
+              isVip: v.user.role === 'ADMIN' || Boolean(v.user.isVip),
+              followersCount: v.user._count?.followers ?? 0,
+              isFollowing: followingIds.has(v.userId),
+            },
+          }),
+          isLocked: !canAccess,
+          isVipOnly: true,
+        };
+      }),
       pagination: { page, limit, total, hasMore: skip + videos.length < total },
     });
   }),
@@ -226,12 +256,14 @@ export const getVideo = [
       isFollowing = Boolean(f);
     }
 
-    const isVipUser = req.user && (
-      req.user.role === 'ADMIN' ||
-      req.user.id === video.userId ||
-      isUserVipActive(req.user)
+    const isVipUser = Boolean(
+      req.user && (
+        req.user.role === 'ADMIN' ||
+        req.user.id === video.userId ||
+        isUserVipActive(req.user)
+      )
     );
-    const isLocked = Boolean(video.isVipOnly) && !isVipUser;
+    const isLocked = !isVipUser;
 
     const { user, ...rest } = video;
     res.json({
@@ -252,7 +284,7 @@ export const getVideo = [
           },
         }),
         isLocked,
-        isVipOnly: Boolean(video.isVipOnly),
+        isVipOnly: true,
       },
     });
   }),
@@ -306,8 +338,8 @@ export const deleteVideo = [
   asyncHandler(async (req: Request, res: Response) => {
     const video = await prisma.video.findUnique({ where: { id: String(req.params.id) } });
     if (!video) throw new ApiError(404, 'Video not found');
-    if (video.userId !== req.user!.id && req.user!.role !== 'ADMIN') {
-      throw new ApiError(403, 'You can only delete your own videos');
+    if (req.user!.role !== 'ADMIN') {
+      throw new ApiError(403, 'មានតែ Admin ប៉ុណ្ណោះដែលអាចលុបវីដេអូបាន (Only administrators can delete videos)');
     }
     await deleteVideoFiles(video);
     await prisma.video.delete({ where: { id: video.id } });

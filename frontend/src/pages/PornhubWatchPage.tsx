@@ -1,12 +1,17 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { api } from '../services/api';
+import { useAuth } from '../context/AuthContext';
+import { VipModal } from '../components/VipModal';
 import type { PornhubVideo } from '../types';
 import { PornhubCard } from '../components/PornhubCard';
 import { formatCount } from '../utils/format';
 
 export function PornhubWatchPage() {
   const { id } = useParams<{ id: string }>();
+  const { user } = useAuth();
+  const isVip = Boolean(user && (user.role === 'ADMIN' || user.isVip));
+  const [vipModalOpen, setVipModalOpen] = useState(false);
   const [video, setVideo] = useState<PornhubVideo | null>(null);
   const [loading, setLoading] = useState(true);
   const [related, setRelated] = useState<PornhubVideo[]>([]);
@@ -117,16 +122,53 @@ export function PornhubWatchPage() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Left / Main Player Column */}
         <div className="lg:col-span-2">
-          {/* 16:9 Responsive Embed Player */}
+          {/* 16:9 Responsive Embed Player / VIP Lock */}
           <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-2xl">
-            <iframe
-              src={embedUrl}
-              title={videoTitle}
-              className="h-full w-full border-0"
-              allowFullScreen
-              scrolling="no"
-              loading="lazy"
-            />
+            {isVip ? (
+              <iframe
+                src={embedUrl}
+                title={videoTitle}
+                className="h-full w-full border-0"
+                allowFullScreen
+                scrolling="no"
+                loading="lazy"
+              />
+            ) : (
+              <div className="relative aspect-video w-full rounded-2xl bg-neutral-950 overflow-hidden border border-amber-500/30 flex items-center justify-center text-center p-6 shadow-2xl">
+                {video?.thumbnailUrl && (
+                  <img
+                    src={video.thumbnailUrl}
+                    alt=""
+                    className="absolute inset-0 w-full h-full object-cover blur-2xl opacity-25 scale-105"
+                  />
+                )}
+                <div className="relative z-10 max-w-md mx-auto space-y-4">
+                  <div className="w-16 h-16 rounded-2xl bg-amber-500/20 border border-amber-400/40 text-amber-400 text-3xl flex items-center justify-center mx-auto shadow-lg shadow-amber-500/20 animate-pulse">
+                    👑
+                  </div>
+                  <div>
+                    <div className="inline-block px-3 py-1 rounded-full text-xs font-black tracking-wide uppercase bg-gradient-to-r from-amber-400 to-yellow-400 text-black mb-2 shadow">
+                      👑 VIP Exclusive Stream
+                    </div>
+                    <h3 className="text-xl font-bold text-white line-clamp-1">{videoTitle}</h3>
+                    <p className="text-xs text-amber-200/90 font-medium mt-1 leading-relaxed">
+                      វីដេអូនេះសម្រាប់តែសមាជិក VIP ប៉ុណ្ណោះ!
+                    </p>
+                    <p className="text-xs text-neutral-300 mt-0.5 leading-relaxed">
+                      សូមដំឡើងគណនី VIP ដើម្បីទស្សនាវីដេអូពេញលេញគ្មានដែនកំណត់ ជាមួយ ABA KHQR។
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setVipModalOpen(true)}
+                    className="w-full py-3.5 px-6 rounded-xl font-bold text-black bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 hover:from-amber-300 hover:to-yellow-400 active:scale-[0.98] transition shadow-lg shadow-amber-500/40 flex items-center justify-center gap-2"
+                  >
+                    <span>👑 Upgrade VIP with ABA KHQR / ដំឡើង VIP</span>
+                    <span className="text-sm font-black">→</span>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Video Metadata Header */}
@@ -236,6 +278,8 @@ export function PornhubWatchPage() {
           </div>
         </div>
       </div>
+
+      <VipModal isOpen={vipModalOpen} onClose={() => setVipModalOpen(false)} />
     </div>
   );
 }

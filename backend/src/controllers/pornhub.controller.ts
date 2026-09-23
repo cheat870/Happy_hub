@@ -49,25 +49,40 @@ export const searchPornhub = asyncHandler(async (req: Request, res: Response) =>
   const ordering = String(req.query.ordering ?? 'mostviewed').trim();
   const period = String(req.query.period ?? 'weekly').trim();
 
-  const url = `https://www.pornhub.com/webmasters/search?search=${encodeURIComponent(
-    q
-  )}&page=${page}&ordering=${ordering}&period=${period}&thumbsize=large_hd8`;
+  const subPage1 = (page - 1) * 2 + 1;
+  const subPage2 = (page - 1) * 2 + 2;
+
+  const fetchSubPage = async (p: number): Promise<PhVideoRaw[]> => {
+    try {
+      const url = `https://www.pornhub.com/webmasters/search?search=${encodeURIComponent(
+        q
+      )}&page=${p}&ordering=${ordering}&period=${period}&thumbsize=large_hd8`;
+      const phRes = await fetch(url, {
+        headers: { 'User-Agent': PH_USER_AGENT },
+      });
+      if (!phRes.ok) return [];
+      const data: any = await phRes.json();
+      return (data?.videos || []) as PhVideoRaw[];
+    } catch {
+      return [];
+    }
+  };
 
   try {
-    const phRes = await fetch(url, {
-      headers: { 'User-Agent': PH_USER_AGENT },
-    });
+    const [raw1, raw2] = await Promise.all([fetchSubPage(subPage1), fetchSubPage(subPage2)]);
+    const combined = [...raw1, ...raw2];
 
-    if (!phRes.ok) {
-      return res.status(phRes.status).json({
-        error: `Pornhub API responded with status ${phRes.status}`,
-        videos: [],
-      });
+    // Deduplicate by video_id
+    const seen = new Set<string>();
+    const unique: PhVideoRaw[] = [];
+    for (const v of combined) {
+      const id = v.video_id || '';
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      unique.push(v);
     }
 
-    const data: any = await phRes.json();
-    const rawVideos: PhVideoRaw[] = data?.videos || [];
-    const videos = rawVideos.map(formatPhVideo);
+    const videos = unique.map(formatPhVideo);
 
     res.json({
       success: true,
@@ -75,7 +90,7 @@ export const searchPornhub = asyncHandler(async (req: Request, res: Response) =>
       page,
       ordering,
       videos,
-      hasMore: videos.length >= 20,
+      hasMore: raw2.length > 0,
     });
   } catch (err: any) {
     console.error('[Pornhub API Error]', err);

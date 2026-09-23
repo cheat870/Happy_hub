@@ -248,21 +248,24 @@ export function CustomPlayer({
             👑
           </div>
           <div>
-            <div className="inline-block px-3 py-1 rounded-full text-xs font-black tracking-wide uppercase bg-amber-400 text-black mb-2 shadow">
-              VIP Exclusive Video
+            <div className="inline-block px-3 py-1 rounded-full text-xs font-black tracking-wide uppercase bg-gradient-to-r from-amber-400 to-yellow-400 text-black mb-2 shadow">
+              👑 VIP Exclusive Video
             </div>
             <h3 className="text-xl font-bold text-white line-clamp-1">{title || 'VIP Premium Content'}</h3>
-            <p className="text-xs text-neutral-300 mt-1.5 leading-relaxed">
-              This video is exclusive to HappyHub VIP members. Upgrade now to stream in full 1080p and download directly.
+            <p className="text-xs text-amber-200/90 font-medium mt-1 leading-relaxed">
+              វីដេអូនេះសម្រាប់តែសមាជិក VIP ប៉ុណ្ណោះ!
+            </p>
+            <p className="text-xs text-neutral-300 mt-0.5 leading-relaxed">
+              សូមដំឡើងគណនី VIP ដើម្បីទស្សនាវីដេអូកម្រិតច្បាស់ 1080p និងដោនឡូតបានដោយសេរី។
             </p>
           </div>
           <button
             type="button"
             onClick={onOpenVipModal}
-            className="w-full py-3 px-6 rounded-xl font-bold text-black bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 hover:from-amber-300 hover:to-yellow-400 active:scale-[0.98] transition shadow-lg shadow-amber-500/30 flex items-center justify-center gap-2"
+            className="w-full py-3.5 px-6 rounded-xl font-bold text-black bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 hover:from-amber-300 hover:to-yellow-400 active:scale-[0.98] transition shadow-lg shadow-amber-500/40 flex items-center justify-center gap-2"
           >
-            <span>👑 Upgrade to VIP with KHQR</span>
-            <span className="text-sm">→</span>
+            <span>👑 Upgrade VIP with ABA KHQR / ដំឡើង VIP</span>
+            <span className="text-sm font-black">→</span>
           </button>
         </div>
       </div>

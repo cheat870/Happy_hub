@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, errMessage } from '../services/api';
 import { useToast } from '../context/ToastContext';
+import { useAuth } from '../context/AuthContext';
 import { ConfirmDialog, EmptyState, Spinner } from '../components/ui';
 import { timeAgo, formatCount } from '../utils/format';
 import type { Video, Visibility } from '../types';
@@ -22,6 +23,7 @@ const statusStyle: Record<string, string> = {
 };
 
 export function DashboardPage() {
+  const { user } = useAuth();
   const { toast } = useToast();
   const [stats, setStats] = useState<Stats | null>(null);
   const [videos, setVideos] = useState<Video[]>([]);
@@ -185,13 +187,15 @@ export function DashboardPage() {
                   >
                     Edit
                   </Link>
-                  <button
-                    type="button"
-                    onClick={() => setPendingDelete(v)}
-                    className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/50"
-                  >
-                    Delete
-                  </button>
+                  {user?.role === 'ADMIN' && (
+                    <button
+                      type="button"
+                      onClick={() => setPendingDelete(v)}
+                      className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/50"
+                    >
+                      Delete
+                    </button>
+                  )}
                 </div>
               </li>
             ))}
