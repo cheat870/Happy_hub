@@ -10,12 +10,25 @@ interface VipModalProps {
   defaultPlan?: VipPlanKey;
 }
 
-const PLANS: { key: VipPlanKey; title: string; price: string; period: string; badge?: string; desc: string }[] = [
+const PLANS: {
+  key: VipPlanKey;
+  title: string;
+  price: string;
+  period: string;
+  badge?: string;
+  desc: string;
+  qrThumb: string;
+  qrStandee: string;
+  downloadName: string;
+}[] = [
   {
     key: 'MONTHLY',
     title: '1 Month VIP',
     price: '$1.00',
     period: '/ 30 Days',
+    qrThumb: '/aba_card_1usd.png',
+    qrStandee: '/aba_khqr_1usd.png',
+    downloadName: 'ABA_KHQR_1USD_SopheapSocheat.png',
     desc: 'Full VIP access, 1080p downloads, and exclusive videos for 1 month.',
   },
   {
@@ -24,6 +37,9 @@ const PLANS: { key: VipPlanKey; title: string; price: string; period: string; ba
     price: '$5.00',
     period: '/ 12 Months',
     badge: 'Popular • Save 58%',
+    qrThumb: '/aba_card_5usd.png',
+    qrStandee: '/aba_khqr_5usd.png',
+    downloadName: 'ABA_KHQR_5USD_SopheapSocheat.png',
     desc: 'Our most popular plan. Save more than half price for a whole year.',
   },
   {
@@ -32,6 +48,9 @@ const PLANS: { key: VipPlanKey; title: string; price: string; period: string; ba
     price: '$10.00',
     period: '/ Forever',
     badge: '👑 Best Value',
+    qrThumb: '/aba_card_10usd.png',
+    qrStandee: '/aba_khqr_10usd.png',
+    downloadName: 'ABA_KHQR_10USD_SopheapSocheat.png',
     desc: 'Pay once, keep VIP status forever. Never worry about renewal.',
   },
 ];
@@ -57,6 +76,9 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'YEARLY' }: VipModalPr
   const [approvalStatus, setApprovalStatus] = useState<'IDLE' | 'PENDING' | 'APPROVED' | 'REJECTED'>('IDLE');
   const [lastSubmittedPlan, setLastSubmittedPlan] = useState<string>('');
   const [lastSubmittedAmount, setLastSubmittedAmount] = useState<number>(0);
+
+  const currentPlanConfig =
+    PLANS.find((p) => p.key === (orderData?.order?.plan || selectedPlan)) || PLANS[1];
 
   useEffect(() => {
     if (isOpen && user) {
@@ -141,6 +163,21 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'YEARLY' }: VipModalPr
       setOrderData(res.data);
     } catch (err) {
       setError(errMessage(err, 'Failed to generate KHQR order.'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSwitchPlan = async (newPlan: VipPlanKey) => {
+    if (newPlan === selectedPlan && orderData) return;
+    setSelectedPlan(newPlan);
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.post<VipOrderResponse>('/vip/orders', { plan: newPlan });
+      setOrderData(res.data);
+    } catch (err) {
+      setError(errMessage(err, 'Failed to update plan.'));
     } finally {
       setLoading(false);
     }
@@ -474,10 +511,10 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'YEARLY' }: VipModalPr
                       key={plan.key}
                       type="button"
                       onClick={() => setSelectedPlan(plan.key)}
-                      className={`relative p-4 rounded-xl border text-left transition flex flex-col justify-between ${
+                      className={`relative p-3.5 rounded-xl border text-left transition flex flex-col justify-between group ${
                         isSelected
                           ? 'border-amber-400 bg-amber-500/10 shadow-lg shadow-amber-500/10 ring-1 ring-amber-400'
-                          : 'border-neutral-800 bg-neutral-800/40 hover:border-neutral-700'
+                          : 'border-neutral-800 bg-neutral-800/40 hover:border-neutral-700 hover:bg-neutral-800/70'
                       }`}
                     >
                       {plan.badge && (
@@ -486,7 +523,12 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'YEARLY' }: VipModalPr
                         </span>
                       )}
                       <div>
-                        <div className="font-semibold text-white text-sm">{plan.title}</div>
+                        <div className="flex items-center justify-between gap-1">
+                          <div className="font-semibold text-white text-sm">{plan.title}</div>
+                          <span className="text-[10px] bg-red-600/20 text-red-400 border border-red-500/30 px-1.5 py-0.5 rounded font-mono font-bold">
+                            KHQR
+                          </span>
+                        </div>
                         <div className="mt-2 flex items-baseline gap-1">
                           <span className="text-2xl font-black text-amber-400">{plan.price}</span>
                           <span className="text-xs text-neutral-400">{plan.period}</span>
@@ -494,8 +536,20 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'YEARLY' }: VipModalPr
                         <p className="text-[11px] text-neutral-400 mt-2 leading-relaxed">{plan.desc}</p>
                       </div>
 
-                      <div className="mt-3 flex items-center gap-1.5 text-xs font-medium text-amber-400">
-                        <span>{isSelected ? '✓ Selected' : 'Select'}</span>
+                      <div className="mt-3 pt-2.5 border-t border-neutral-800/60 flex items-center justify-between">
+                        <div className="flex items-center gap-1.5 text-xs font-medium text-amber-400">
+                          <span
+                            className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center text-[9px] ${
+                              isSelected ? 'border-amber-400 bg-amber-400 text-black font-bold' : 'border-neutral-600'
+                            }`}
+                          >
+                            {isSelected ? '✓' : ''}
+                          </span>
+                          <span>{isSelected ? 'Selected' : 'Select'}</span>
+                        </div>
+                        <div className="text-[10px] text-neutral-400 group-hover:text-amber-300 transition flex items-center gap-1">
+                          <span>🔍 View QR</span>
+                        </div>
                       </div>
                     </button>
                   );
@@ -545,7 +599,7 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'YEARLY' }: VipModalPr
 
           {/* Step 2: KHQR / Bakong Payment Display */}
           {approvalStatus === 'IDLE' && orderData && (
-            <div className="space-y-5 animate-fade-in">
+            <div className="space-y-4 animate-fade-in">
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="font-bold text-white text-base">Scan to Upgrade with KHQR</h3>
@@ -562,75 +616,54 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'YEARLY' }: VipModalPr
                 </button>
               </div>
 
-              {/* Real ABA KHQR Card Display */}
-              <div className="max-w-sm mx-auto bg-white text-neutral-900 rounded-2xl shadow-2xl overflow-hidden border border-neutral-200">
-                {/* Red KHQR Top Header */}
-                <div className="bg-[#E1251B] px-5 py-3 flex items-center justify-between text-white">
-                  <div className="flex items-center gap-2 font-black text-base tracking-wider">
-                    <span>KHQR</span>
-                    <span className="text-[10px] bg-white/20 font-semibold px-2 py-0.5 rounded uppercase">
-                      ABA PAY
-                    </span>
-                  </div>
-                  <span className="text-xs font-semibold bg-white/25 px-2.5 py-0.5 rounded tracking-wide">
-                    BAKONG
-                  </span>
-                </div>
-
-                {/* Recipient Details */}
-                <div className="px-5 pt-3.5 pb-2 text-center border-b border-neutral-100 bg-neutral-50/50">
-                  <div className="text-[11px] text-neutral-500 uppercase tracking-widest font-bold">
-                    Official Merchant
-                  </div>
-                  <div className="text-lg font-black text-neutral-900 uppercase tracking-wide mt-0.5">
-                    SOPHEAP SOCHEAT
-                  </div>
-                  <div className="flex items-center justify-center gap-1.5 text-xs text-neutral-600 mt-1 font-mono">
-                    <span className="font-semibold text-neutral-800">ABA Bank:</span>
-                    <span>126 031 609 261 070</span>
-                  </div>
-                </div>
-
-                {/* Real QR Image Display */}
-                <div className="p-3.5 flex flex-col items-center justify-center bg-white">
-                  <div className="relative p-1.5 bg-white rounded-xl shadow-md border border-neutral-200/80">
-                    <img
-                      src="/real_aba_qr.png"
-                      alt="ABA KHQR SOPHEAP SOCHEAT"
-                      className="w-44 h-auto max-h-[185px] mx-auto object-contain rounded-lg"
-                      onError={(e) => {
-                        e.currentTarget.style.display = 'none';
-                      }}
-                    />
-                  </div>
-
-                  {/* Price & Plan Tag */}
-                  <div className="mt-2.5 flex flex-col items-center text-center">
-                    <div className="text-[11px] font-semibold text-neutral-500">Upgrade Amount:</div>
-                    <div className="text-xl font-black text-[#E1251B] mt-0.5">
-                      ${orderData.amount.toFixed(2)} USD
-                      <span className="text-xs font-normal text-neutral-500 ml-1.5">
-                        (~{(orderData.amount * 4100).toLocaleString()} KHR)
+              {/* Quick Plan Switcher Pills Bar */}
+              <div className="flex items-center gap-1.5 p-1 bg-neutral-800/90 rounded-xl border border-neutral-700/60 overflow-x-auto">
+                {PLANS.map((p) => {
+                  const isCurrent = (orderData?.order?.plan || selectedPlan) === p.key;
+                  return (
+                    <button
+                      key={p.key}
+                      type="button"
+                      disabled={loading}
+                      onClick={() => handleSwitchPlan(p.key)}
+                      className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold transition whitespace-nowrap flex items-center justify-center gap-1 ${
+                        isCurrent
+                          ? 'bg-gradient-to-r from-amber-400 to-yellow-400 text-black shadow-md font-bold'
+                          : 'text-neutral-400 hover:text-white hover:bg-neutral-700/50'
+                      }`}
+                    >
+                      <span>{p.title}</span>
+                      <span className={isCurrent ? 'text-black font-extrabold' : 'text-amber-400 font-bold'}>
+                        ({p.price})
                       </span>
-                    </div>
-                    <div className="text-[11px] font-medium text-neutral-700 mt-1 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200/60">
-                      Plan: <span className="font-bold text-amber-900">{orderData.planName}</span>
-                    </div>
-                  </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Real Official ABA KHQR Standee Card Display for Selected Plan */}
+              <div className="max-w-[310px] mx-auto bg-neutral-900 rounded-2xl shadow-2xl p-2.5 border border-neutral-700/60 flex flex-col items-center">
+                <div className="relative w-full rounded-xl overflow-hidden shadow-lg border border-neutral-700/30 bg-white">
+                  <img
+                    src={currentPlanConfig.qrStandee}
+                    alt={`ABA KHQR ${currentPlanConfig.title} - ${currentPlanConfig.price}`}
+                    className="w-full h-auto max-h-[360px] object-contain mx-auto transition-transform hover:scale-[1.01]"
+                  />
                 </div>
 
                 {/* Action buttons under card: Download & Instructions */}
-                <div className="bg-neutral-50 px-4 py-2.5 border-t border-neutral-200 flex items-center justify-between gap-2">
-                  <span className="text-[11px] text-neutral-600">
-                    Scan with ABA, Wing, or Bakong
-                  </span>
+                <div className="w-full mt-2.5 pt-2 border-t border-neutral-800 flex items-center justify-between px-1">
+                  <div className="text-[11px] text-neutral-400 flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                    <span className="font-semibold text-neutral-300">ABA • Wing • Bakong</span>
+                  </div>
                   <a
-                    href="/real_aba_card.png"
-                    download="ABA_KHQR_SopheapSocheat.png"
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold bg-neutral-200 hover:bg-neutral-300 text-neutral-800 rounded-lg transition"
+                    href={currentPlanConfig.qrStandee}
+                    download={currentPlanConfig.downloadName}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-black rounded-lg transition shadow active:scale-95"
                   >
                     <span>📥</span>
-                    <span>Save QR</span>
+                    <span>Save QR ({currentPlanConfig.price})</span>
                   </a>
                 </div>
               </div>
@@ -651,7 +684,9 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'YEARLY' }: VipModalPr
 
                 <div className="p-2.5 rounded-xl bg-neutral-800/70 border border-neutral-700/60 flex flex-col justify-between">
                   <div className="text-neutral-400 text-[10px]">ABA Account Number:</div>
-                  <div className="font-mono font-bold text-emerald-400 mt-0.5 truncate text-xs">126 031 609 261 070</div>
+                  <div className="font-mono font-bold text-emerald-400 mt-0.5 truncate text-xs">
+                    126 031 609 261 070
+                  </div>
                   <button
                     type="button"
                     onClick={() => handleCopy('126031609261070')}
