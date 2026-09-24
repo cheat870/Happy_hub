@@ -440,7 +440,7 @@ export function CustomPlayer({
                   step={0.05}
                   value={isMuted ? 0 : volume}
                   onChange={handleVolumeChange}
-                  className="w-16 sm:w-20 h-1 accent-amber-400 rounded-lg cursor-pointer transition-opacity"
+                  className="hidden sm:block w-20 h-1 accent-amber-400 rounded-lg cursor-pointer"
                 />
               </div>
 
@@ -488,27 +488,35 @@ export function CustomPlayer({
                 )}
               </div>
 
-              {/* Picture-in-Picture Toggle */}
+              {/* Picture-in-Picture Toggle — desktop only */}
               {isPiPAvailable && (
                 <button
                   type="button"
                   onClick={togglePiP}
-                  className="w-8 h-8 flex items-center justify-center hover:text-amber-400 transition"
+                  className="hidden sm:flex w-8 h-8 items-center justify-center hover:text-amber-400 transition"
                   title="Picture in Picture"
                 >
                   <span className="text-base">🗔</span>
                 </button>
               )}
 
-              {/* Fullscreen Toggle */}
+              {/* Fullscreen Toggle — always visible, SVG icon */}
               <button
                 type="button"
                 onClick={toggleFullscreen}
-                className="w-8 h-8 flex items-center justify-center hover:text-amber-400 transition"
-                aria-label="Fullscreen"
-                title="Fullscreen"
+                className="w-9 h-9 flex items-center justify-center hover:text-amber-400 transition rounded-lg hover:bg-white/10 active:scale-95"
+                aria-label={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+                title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
               >
-                <span className="text-base">{isFullscreen ? '⛶' : '⛶'}</span>
+                {isFullscreen ? (
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5">
+                    <path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z"/>
+                  </svg>
+                ) : (
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5">
+                    <path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/>
+                  </svg>
+                )}
               </button>
             </div>
           </div>
