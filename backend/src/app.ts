@@ -7,6 +7,7 @@ import routes from './routes';
 import { csrfHeaderCheck } from './middleware/auth';
 import { apiLimiter } from './middleware/rateLimiter';
 import { errorHandler, notFound } from './middleware/error';
+import { handleTelegramWebhook } from './controllers/telegram.controller';
 
 import path from 'path';
 
@@ -37,10 +38,8 @@ export function createApp() {
   app.use(cookieParser());
   app.use('/api', apiLimiter, csrfHeaderCheck, routes);
 
-  // Telegram webhook must be outside /api to bypass rate limiter (Telegram validates URL with test POST)
-  const telegramRouter = express.Router();
-  telegramRouter.post('/webhook', require('./controllers/telegram.controller').handleTelegramWebhook);
-  app.use('/telegram', telegramRouter);
+  // Telegram webhook outside /api to bypass rate limiter (Telegram validates with a test POST on registration)
+  app.post('/telegram/webhook', express.json({ limit: '1mb' }), handleTelegramWebhook);
 
   app.get('/health', (_req, res) => res.json({ ok: true }));
 
