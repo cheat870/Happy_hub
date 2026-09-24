@@ -42,7 +42,7 @@ export default function App() {
           <Route
             path="/upload"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute adminOnly>
                 <UploadPage />
               </ProtectedRoute>
             }

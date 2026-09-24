@@ -50,6 +50,26 @@ export function UploadPage() {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const thumbInputRef = useRef<HTMLInputElement | null>(null);
 
+  if (user?.role !== 'ADMIN') {
+    return (
+      <div className="mx-auto max-w-lg py-20 px-4 text-center">
+        <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-500 text-3xl flex items-center justify-center mx-auto mb-4">
+          🔒
+        </div>
+        <h2 className="text-xl font-bold text-zinc-900 dark:text-white">Admin Only Feature</h2>
+        <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+          មានតែ Admin ប៉ុណ្ណោះដែលអាច Upload វីដេអូទៅកាន់ HappyHub បាន។ (Only Administrators are allowed to upload videos).
+        </p>
+        <Link
+          to="/"
+          className="mt-6 inline-block rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-700"
+        >
+          ត្រឡប់ទៅកាន់ទំព័រដើម (Back to Home)
+        </Link>
+      </div>
+    );
+  }
+
   useEffect(
     () => () => {
       abortRef.current?.abort();

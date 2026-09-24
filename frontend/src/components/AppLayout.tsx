@@ -226,9 +226,10 @@ function navClass({ isActive }: { isActive: boolean }) {
 
 function SideNav({ className, onOpenVipModal }: { className?: string; onOpenVipModal: () => void }) {
   const { user, isVip } = useAuth();
+  const visibleNavItems = NAV_ITEMS.filter((item) => item.to !== '/upload' || user?.role === 'ADMIN');
   return (
     <nav className={`flex flex-col gap-1 ${className}`}>
-      {NAV_ITEMS.map((item) => (
+      {visibleNavItems.map((item) => (
         <NavLink key={item.to} to={item.to} end={item.to === '/'} className={navClass}>
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8">
             <path d={item.icon} strokeLinejoin="round" />
@@ -287,9 +288,10 @@ function SideNav({ className, onOpenVipModal }: { className?: string; onOpenVipM
 function BottomNav() {
   const { user } = useAuth();
   const unread = useUnreadCount(Boolean(user));
+  const visibleNavItems = NAV_ITEMS.filter((item) => item.to !== '/upload' || user?.role === 'ADMIN');
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-40 flex border-t border-pink-200 bg-pink-50/95 backdrop-blur dark:border-pink-900 dark:bg-pink-950/95 sm:hidden">
-      {NAV_ITEMS.map((item) => (
+      {visibleNavItems.map((item) => (
         <NavLink
           key={item.to}
           to={item.to}
@@ -387,15 +389,17 @@ export function AppLayout(): ReactNode {
             </button>
             {user ? (
               <>
-                <Link
-                  to="/upload"
-                  className="hidden items-center gap-1.5 rounded-full bg-zinc-100 px-3 py-1.5 text-sm font-medium hover:bg-zinc-200 sm:flex dark:bg-zinc-800 dark:hover:bg-zinc-700"
-                >
-                  <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M12 5v14m-7-7h14" />
-                  </svg>
-                  Upload
-                </Link>
+                {user.role === 'ADMIN' && (
+                  <Link
+                    to="/upload"
+                    className="hidden items-center gap-1.5 rounded-full bg-zinc-100 px-3 py-1.5 text-sm font-medium hover:bg-zinc-200 sm:flex dark:bg-zinc-800 dark:hover:bg-zinc-700"
+                  >
+                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
+                      <path d="M12 5v14m-7-7h14" />
+                    </svg>
+                    Upload
+                  </Link>
+                )}
                 <Link to="/notifications" className="relative rounded-full p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800" aria-label="Notifications">
                   <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
                     <path d="M12 3a6 6 0 0 0-6 6v3l-1.5 3h15L18 12V9a6 6 0 0 0-6-6zm-2 15a2 2 0 0 0 4 0" />

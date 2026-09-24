@@ -221,12 +221,14 @@ export function ShortsPage() {
         <p className="text-sm text-neutral-400 mt-2 max-w-sm">
           Be the first to upload exciting vertical short clips or reels to HappyHub!
         </p>
-        <Link
-          to="/upload"
-          className="mt-6 px-6 py-2.5 rounded-full bg-gradient-to-r from-amber-500 to-yellow-400 text-black font-bold shadow-lg shadow-amber-500/20 hover:scale-105 transition"
-        >
-          Upload a Short
-        </Link>
+        {user?.role === 'ADMIN' && (
+          <Link
+            to="/upload"
+            className="mt-6 px-6 py-2.5 rounded-full bg-gradient-to-r from-amber-500 to-yellow-400 text-black font-bold shadow-lg shadow-amber-500/20 hover:scale-105 transition"
+          >
+            Upload a Short
+          </Link>
+        )}
       </div>
     );
   }

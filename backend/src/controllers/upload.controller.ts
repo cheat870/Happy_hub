@@ -53,6 +53,9 @@ export const createPresignedUrl = [
       throw new ApiError(503, 'Media storage is not configured on this server');
     }
     const { kind, fileName, fileType, fileSize } = req.body as z.infer<typeof presignSchema>;
+    if (kind === 'video' && req.user!.role !== 'ADMIN') {
+      throw new ApiError(403, 'មានតែ Admin ប៉ុណ្ណោះដែលអាច Upload វីដេអូបាន (Only Admin is allowed to upload videos)');
+    }
     const rules = KINDS[kind];
 
     if (!MIME_BY_KIND[kind].includes(fileType)) {
@@ -93,6 +96,9 @@ export const completeUpload = [
   requireAuth,
   validateBody(completeSchema),
   asyncHandler(async (req: Request, res: Response) => {
+    if (req.user!.role !== 'ADMIN') {
+      throw new ApiError(403, 'មានតែ Admin ប៉ុណ្ណោះដែលអាច Upload វីដេអូបាន (Only Admin is allowed to upload videos)');
+    }
     const body = req.body as z.infer<typeof completeSchema>;
     if (!body.storageKey.startsWith(`videos/${req.user!.id}/`)) {
       throw new ApiError(400, 'Invalid storage key for this user');

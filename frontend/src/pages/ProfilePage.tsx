@@ -226,12 +226,14 @@ export function ProfilePage() {
       />
       {isOwner && (
         <div className="mt-6 flex items-center gap-3">
-          <Link
-            to="/upload"
-            className="inline-block rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
-          >
-            Upload video
-          </Link>
+          {me?.role === 'ADMIN' && (
+            <Link
+              to="/upload"
+              className="inline-block rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
+            >
+              Upload video
+            </Link>
+          )}
           {isOwnerSocheat(me) && (
             <Link
               to="/dashboard"
