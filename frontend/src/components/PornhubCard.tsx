@@ -34,9 +34,11 @@ export function PornhubCard({ video }: { video: PornhubVideo }) {
           </div>
         )}
 
-        {/* Pornhub Badge */}
-        <span className="absolute left-2 top-2 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-500 shadow">
-          PH
+        {/* Pornhub VIP Badge */}
+        <span className="absolute left-2 top-2 flex items-center gap-1 rounded bg-black/85 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-amber-400 border border-amber-500/40 shadow-md">
+          <span>👑 VIP</span>
+          <span className="text-zinc-500">|</span>
+          <span className="text-amber-500">PH</span>
         </span>
 
         {/* Rating Badge */}

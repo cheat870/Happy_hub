@@ -1,6 +1,8 @@
 import { useState, useEffect, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../services/api';
+import { useAuth } from '../context/AuthContext';
+import { VipModal } from '../components/VipModal';
 import type { PornhubVideo } from '../types';
 import { PornhubCard } from '../components/PornhubCard';
 
@@ -52,6 +54,10 @@ const ORDERS = [
 ];
 
 export function PornhubExplorePage() {
+  const { user } = useAuth();
+  const isVip = Boolean(user && (user.role === 'ADMIN' || user.isVip));
+  const [vipModalOpen, setVipModalOpen] = useState(false);
+
   const [searchParams, setSearchParams] = useSearchParams();
   const qParam = searchParams.get('q') || 'trending';
   const pageParam = parseInt(searchParams.get('page') || '1', 10) || 1;
@@ -118,19 +124,21 @@ export function PornhubExplorePage() {
   return (
     <div className="mx-auto max-w-[1600px] px-4 py-4">
       {/* Header Banner */}
-      <div className="mb-6 flex flex-col justify-between gap-4 rounded-2xl border border-pink-200 bg-gradient-to-r from-zinc-950 via-zinc-900 to-black p-5 text-white shadow-xl dark:border-pink-900/50 sm:flex-row sm:items-center">
+      <div className="mb-6 flex flex-col justify-between gap-4 rounded-2xl border border-amber-500/30 bg-gradient-to-r from-zinc-950 via-zinc-900 to-black p-5 text-white shadow-xl dark:border-amber-500/20 sm:flex-row sm:items-center">
         <div>
           <div className="flex items-center gap-2">
-            <span className="rounded bg-amber-500 px-2 py-0.5 text-xs font-black uppercase text-black">
-              Pornhub
+            <span className="flex items-center gap-1 rounded bg-gradient-to-r from-amber-400 to-yellow-400 px-2 py-0.5 text-xs font-black uppercase text-black shadow">
+              <span>👑</span>
+              <span>VIP Pornhub</span>
             </span>
-            <span className="text-xs text-zinc-400">Live API Catalog & Stream</span>
+            <span className="text-xs text-amber-400 font-semibold">Exclusive VIP Catalog</span>
           </div>
-          <h1 className="mt-1 text-2xl font-extrabold tracking-tight">
-            Pornhub Live Hub
+          <h1 className="mt-1 text-2xl font-extrabold tracking-tight flex items-center gap-2">
+            <span>Pornhub VIP Hub</span>
+            <span className="text-amber-400 text-lg">👑</span>
           </h1>
           <p className="mt-1 text-xs text-zinc-400">
-            ស្វែងរក និងទស្សនាវីដេអូរាប់លានភ្លាមៗ គ្រប់ប្រទេស គ្មានដែនកំណត់ ជាមួយ Embed Stream ល្បឿនលឿន!
+            ស្វែងរក និងទស្សនាវីដេអូ Pornhub រាប់លានភ្លាមៗ គ្រប់ប្រទេស សម្រាប់សមាជិក VIP ជាមួយ Embed Stream ល្បឿនលឿន!
           </p>
         </div>
 
@@ -151,6 +159,36 @@ export function PornhubExplorePage() {
           </button>
         </form>
       </div>
+
+      {/* Non-VIP Upgrade Callout */}
+      {!isVip && (
+        <div className="mb-6 flex flex-col sm:flex-row items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-amber-500/20 via-yellow-500/15 to-amber-500/10 border border-amber-500/40 p-4 text-amber-200 shadow-lg">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-400 text-xl flex items-center justify-center shrink-0 shadow">
+              👑
+            </div>
+            <div>
+              <div className="text-sm font-bold text-white flex items-center gap-2">
+                <span>Pornhub VIP Streaming</span>
+                <span className="rounded bg-gradient-to-r from-amber-400 to-yellow-400 px-1.5 py-0.5 text-[9px] font-black uppercase text-black">
+                  VIP ONLY
+                </span>
+              </div>
+              <p className="text-xs text-amber-200/90 mt-0.5">
+                ដំឡើងគណនី VIP (ត្រឹមតែ $1.00) ដើម្បីទស្សនាវីដេអូ Pornhub គ្រប់កម្រិត គ្មានពាណិជ្ជកម្ម និង Download ល្បឿនលឿន!
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setVipModalOpen(true)}
+            className="shrink-0 px-4 py-2 rounded-xl text-xs font-black bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 text-black hover:scale-105 active:scale-95 transition shadow-md shadow-amber-500/30 flex items-center gap-1.5"
+          >
+            <span>👑 ដំឡើង VIP ($1.00)</span>
+            <span>→</span>
+          </button>
+        </div>
+      )}
 
       {/* Country Chips (គ្រប់ប្រទេស) */}
       <div className="mb-3">
@@ -303,6 +341,9 @@ export function PornhubExplorePage() {
           </button>
         </div>
       )}
+
+      {/* VIP Modal */}
+      <VipModal isOpen={vipModalOpen} onClose={() => setVipModalOpen(false)} />
     </div>
   );
 }

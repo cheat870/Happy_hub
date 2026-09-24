@@ -567,7 +567,7 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'YEARLY' }: VipModalPr
                     <span className="text-amber-400">👑</span> Golden VIP Crown Badge on profile & comments
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="text-amber-400">🎬</span> Unlimited access to VIP Exclusive videos
+                    <span className="text-amber-400">🎬</span> Unlimited access to VIP Exclusive & Pornhub videos
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="text-amber-400">✨</span> Ad-free experience & prioritized streaming
