@@ -668,36 +668,7 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'YEARLY' }: VipModalPr
                 </div>
               </div>
 
-              {/* Account Quick Copy Details */}
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                <div className="p-2.5 rounded-xl bg-neutral-800/70 border border-neutral-700/60 flex flex-col justify-between">
-                  <div className="text-neutral-400 text-[10px]">Account Name:</div>
-                  <div className="font-bold text-amber-300 mt-0.5 truncate text-xs">SOPHEAP SOCHEAT</div>
-                  <button
-                    type="button"
-                    onClick={() => handleCopy('SOPHEAP SOCHEAT')}
-                    className="mt-1.5 py-1 px-2 rounded bg-neutral-700 hover:bg-neutral-600 text-white text-[10px] font-medium transition text-center"
-                  >
-                    {copied ? '✓ Copied' : 'Copy Name'}
-                  </button>
-                </div>
-
-                <div className="p-2.5 rounded-xl bg-neutral-800/70 border border-neutral-700/60 flex flex-col justify-between">
-                  <div className="text-neutral-400 text-[10px]">ABA Account Number:</div>
-                  <div className="font-mono font-bold text-emerald-400 mt-0.5 truncate text-xs">
-                    126 031 609 261 070
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleCopy('126031609261070')}
-                    className="mt-1.5 py-1 px-2 rounded bg-neutral-700 hover:bg-neutral-600 text-white text-[10px] font-medium transition text-center"
-                  >
-                    {copied ? '✓ Copied' : 'Copy Account'}
-                  </button>
-                </div>
-              </div>
-
-              {/* Proof of Payment (Receipt Upload & Transaction ID) */}
+              {/* Proof of Payment (Receipt Upload) */}
               <div className="p-3.5 rounded-xl bg-neutral-800/80 border border-neutral-700/70 space-y-3">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-bold text-white flex items-center gap-1.5">
@@ -758,20 +729,6 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'YEARLY' }: VipModalPr
                   </div>
                 )}
 
-                {/* Optional Transaction ID Input */}
-                <div>
-                  <label className="block text-[11px] text-neutral-400 mb-1">
-                    លេខកូដប្រតិបត្តិការ / Transaction ID (ប្រសិនបើមាន)៖
-                  </label>
-                  <input
-                    type="text"
-                    value={transactionId}
-                    onChange={(e) => setTransactionId(e.target.value)}
-                    placeholder="ឧ. 032181623 (Optional)"
-                    className="w-full px-3 py-2 bg-neutral-900 border border-neutral-700 rounded-lg text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-amber-400 transition"
-                  />
-                </div>
-
                 {/* Optional Telegram Username Input */}
                 <div>
                   <label className="block text-[11px] text-neutral-400 mb-1 flex items-center justify-between">
@@ -795,10 +752,10 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'YEARLY' }: VipModalPr
                   <span>របៀប Verify បើកដំណើរការ VIP៖</span>
                 </div>
                 <p className="text-[11px] text-neutral-300">
-                  ១. ស្កេន QR កូដ ឬផ្ទេរប្រាក់ទៅកាន់កុង ABA ខាងលើ
+                  ១. ស្កេន QR កូដ ខាងលើ
                 </p>
                 <p className="text-[11px] text-neutral-300">
-                  ២. ភ្ជាប់រូបថតវិក្កយបត្រ (Payment Slip) ឬវាយលេខ Transaction ID (បើមាន)
+                  ២. ភ្ជាប់រូបថតវិក្កយបត្រ (Payment Slip)
                 </p>
                 <p className="text-[11px] text-neutral-300">
                   ៣. ចុចប៊ូតុងពណ៌បៃតង <strong>«✓ ផ្ញើវិក្កយបត្រជូន Admin ពិនិត្យ»</strong> ខាងក្រោម។ Admin នឹងពិនិត្យលើ Telegram ហើយចុច Approve បើក VIP ជូនអ្នកភ្លាមៗ!
