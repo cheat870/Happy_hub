@@ -19,7 +19,6 @@ export function createApp() {
   
   const allowedOrigins = [
     env.FRONTEND_URL,
-    'https://happyhub-video.netlify.app',
     'https://happy-hub-1tzq.onrender.com',
   ].filter(Boolean);
 
