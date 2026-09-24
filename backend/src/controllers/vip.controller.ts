@@ -12,7 +12,7 @@ import { setAuthCookie } from '../middleware/auth';
 import { sendTelegramVipAlert } from '../utils/telegram';
 import { sendVipApprovedEmail } from '../services/email.service';
 
-const VIP_PLANS: Record<string, { name: string; amount: number; durationDays: number | null }> = {
+export const VIP_PLANS: Record<string, { name: string; amount: number; durationDays: number | null }> = {
   MONTHLY: { name: 'VIP Monthly (1 Month)', amount: 1.0, durationDays: 30 },
   YEARLY: { name: 'VIP Yearly (1 Year)', amount: 5.0, durationDays: 365 },
   LIFETIME: { name: 'VIP Lifetime (Permanent)', amount: 10.0, durationDays: null },

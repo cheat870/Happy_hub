@@ -94,6 +94,7 @@ export function requireRole(...roles: Role[]) {
 export function csrfHeaderCheck(req: Request, _res: Response, next: NextFunction) {
   const safeMethods = new Set(['GET', 'HEAD', 'OPTIONS']);
   if (safeMethods.has(req.method)) return next();
+  if (req.path === '/telegram/webhook' || req.originalUrl?.includes('/telegram/webhook')) return next();
   if (req.headers.authorization) return next();
   if (req.headers['x-requested-with'] === 'XMLHttpRequest') return next();
   if (req.headers['x-bot-secret']) return next();

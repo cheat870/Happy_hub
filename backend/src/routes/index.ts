@@ -11,6 +11,7 @@ import * as dashboard from '../controllers/dashboard.controller';
 import * as admin from '../controllers/admin.controller';
 import * as pornhub from '../controllers/pornhub.controller';
 import * as vip from '../controllers/vip.controller';
+import * as telegram from '../controllers/telegram.controller';
 import { requireAuth } from '../middleware/auth';
 import { authLimiter, uploadLimiter } from '../middleware/rateLimiter';
 
@@ -80,6 +81,9 @@ router.post('/vip/orders/:id/approve', vip.approveOrder);
 router.post('/vip/orders/:id/reject', vip.rejectOrder);
 router.get('/vip/orders/:id/status', vip.getOrderStatus);
 router.get('/vip/status', vip.getStatus);
+
+// ---------- Telegram 24/7 Webhook (Admin Approval) ----------
+router.post('/telegram/webhook', telegram.handleTelegramWebhook);
 
 // ---------- Admin ----------
 router.get('/admin/stats', admin.stats);
