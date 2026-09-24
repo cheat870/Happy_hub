@@ -3,7 +3,7 @@
  * Sends instant payment proof & receipt alerts to Admin Telegram
  */
 
-const BOT_TOKEN = process.env.BOT_TOKEN || '8097831299:AAGPZkq4fzjAjHgRjoHWjfinIXcxqKIsxHc';
+const BOT_TOKEN = process.env.BOT_TOKEN || '8858324543:AAGlSpjfb_WP1FXCFjACY42AacRf3qMHdvA';
 const ADMIN_ID = process.env.ADMIN_USER_ID || '1667275809';
 const LOG_CHANNEL_ID = process.env.LOG_CHANNEL_ID || '-1003835344190';
 

@@ -3,7 +3,7 @@ import { prisma } from '../config/prisma';
 import { VIP_PLANS } from './vip.controller';
 import { sendVipApprovedEmail } from '../services/email.service';
 
-const BOT_TOKEN = process.env.BOT_TOKEN || '8097831299:AAGPZkq4fzjAjHgRjoHWjfinIXcxqKIsxHc';
+const BOT_TOKEN = process.env.BOT_TOKEN || '8858324543:AAGlSpjfb_WP1FXCFjACY42AacRf3qMHdvA';
 const ADMIN_ID = process.env.ADMIN_USER_ID || '1667275809';
 
 /** Helper to call Telegram Bot API safely */
