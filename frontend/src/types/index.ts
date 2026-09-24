@@ -74,12 +74,13 @@ export interface CommentItem {
 
 export interface NotificationItem {
   id: string;
-  type: 'FOLLOW' | 'VIDEO_LIKE' | 'COMMENT' | 'COMMENT_REPLY';
+  type: 'FOLLOW' | 'VIDEO_LIKE' | 'COMMENT' | 'COMMENT_REPLY' | 'NEW_VIDEO' | 'ADMIN_BROADCAST';
   read: boolean;
   createdAt: string;
   actor: VideoUser;
   video?: { id: string; title: string; thumbnailUrl: string | null } | null;
   commentId?: string | null;
+  message?: string | null;
 }
 
 export interface Pagination {

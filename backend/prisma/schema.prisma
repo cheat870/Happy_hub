@@ -29,6 +29,8 @@ enum NotificationType {
   VIDEO_LIKE
   COMMENT
   COMMENT_REPLY
+  NEW_VIDEO
+  ADMIN_BROADCAST
 }
 
 enum ReportReason {
@@ -195,6 +197,7 @@ model Notification {
   type      NotificationType
   videoId   String?
   commentId String?
+  message   String?          // Used for ADMIN_BROADCAST custom messages
   read      Boolean          @default(false)
   createdAt DateTime         @default(now())
 

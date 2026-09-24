@@ -98,5 +98,6 @@ router.delete('/admin/comments/:id', admin.deleteComment);
 router.get('/admin/reports', admin.listReports);
 router.post('/admin/reports/:id/resolve', admin.resolveReport);
 router.get('/admin/tags', admin.listTags);
+router.post('/admin/broadcast', admin.broadcastNotification);
 
 export default router;

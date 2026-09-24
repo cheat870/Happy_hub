@@ -270,3 +270,37 @@ export const listTags = [
     res.json({ items: rows.map((r) => ({ tag: r.tag, count: Number(r.count) })) });
   }),
 ];
+
+/** Admin Broadcast: send a notification/message to ALL users */
+export const broadcastNotification = [
+  ...adminOnly,
+  validateBody(z.object({
+    message: z.string().min(1).max(500),
+  })),
+  asyncHandler(async (req: Request, res: Response) => {
+    const { message } = req.body as { message: string };
+    const adminId = req.user!.id;
+
+    // Get all user IDs except admin
+    const users = await prisma.user.findMany({
+      select: { id: true },
+      where: { id: { not: adminId } },
+    });
+
+    if (users.length === 0) {
+      return res.json({ ok: true, sent: 0 });
+    }
+
+    const result = await prisma.notification.createMany({
+      data: users.map((u) => ({
+        userId: u.id,
+        actorId: adminId,
+        type: 'ADMIN_BROADCAST' as const,
+        message,
+      })),
+      skipDuplicates: true,
+    });
+
+    res.json({ ok: true, sent: result.count });
+  }),
+];

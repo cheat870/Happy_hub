@@ -142,5 +142,23 @@ export const completeUpload = [
       },
     });
     res.status(201).json({ video: toSafeVideo(video) });
+
+    // Notify all users about new video upload (fire-and-forget)
+    if (body.visibility === 'PUBLIC') {
+      prisma.user.findMany({ select: { id: true }, where: { id: { not: req.user!.id } } })
+        .then((users) => {
+          if (users.length === 0) return;
+          return prisma.notification.createMany({
+            data: users.map((u) => ({
+              userId: u.id,
+              actorId: req.user!.id,
+              type: 'NEW_VIDEO' as const,
+              videoId: video.id,
+            })),
+            skipDuplicates: true,
+          });
+        })
+        .catch((err: unknown) => console.error('[New Video Notify Error]', err));
+    }
   }),
 ];
