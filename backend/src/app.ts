@@ -37,6 +37,11 @@ export function createApp() {
   app.use(cookieParser());
   app.use('/api', apiLimiter, csrfHeaderCheck, routes);
 
+  // Telegram webhook must be outside /api to bypass rate limiter (Telegram validates URL with test POST)
+  const telegramRouter = express.Router();
+  telegramRouter.post('/webhook', require('./controllers/telegram.controller').handleTelegramWebhook);
+  app.use('/telegram', telegramRouter);
+
   app.get('/health', (_req, res) => res.json({ ok: true }));
 
   // Serve pre-built frontend SPA

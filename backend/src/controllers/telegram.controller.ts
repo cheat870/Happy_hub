@@ -217,7 +217,7 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
 
 /** Automatically set Telegram Webhook on startup */
 export async function registerTelegramWebhook() {
-  const webhookUrl = 'https://happy-hub-1tzq.onrender.com/api/telegram/webhook';
+  const webhookUrl = 'https://happy-hub-1tzq.onrender.com/telegram/webhook';
   try {
     const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/setWebhook`, {
       method: 'POST',
