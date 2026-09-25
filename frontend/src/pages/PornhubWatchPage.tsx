@@ -129,6 +129,7 @@ export function PornhubWatchPage() {
                 src={embedUrl}
                 title={videoTitle}
                 className="h-full w-full border-0"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
                 allowFullScreen
                 scrolling="no"
                 loading="lazy"

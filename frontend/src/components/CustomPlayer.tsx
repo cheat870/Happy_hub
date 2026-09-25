@@ -49,6 +49,7 @@ export function CustomPlayer({
   const [showSpeedMenu, setShowSpeedMenu] = useState(false);
   const [showControls, setShowControls] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isCssFullscreen, setIsCssFullscreen] = useState(false);
   const [isPiPAvailable, setIsPiPAvailable] = useState(false);
 
   // Periodically report watch time (every 15 seconds) while actively playing
@@ -175,27 +176,152 @@ export function CustomPlayer({
   };
 
   const toggleFullscreen = async () => {
-    if (!containerRef.current) return;
-    try {
-      if (!document.fullscreenElement) {
-        await containerRef.current.requestFullscreen();
-        setIsFullscreen(true);
-      } else {
-        await document.exitFullscreen();
-        setIsFullscreen(false);
-      }
-    } catch {
-      /* Fullscreen error */
+    const container = containerRef.current as any;
+    const video = videoRef.current as any;
+    const doc = document as any;
+
+    // 1. If currently in CSS fullscreen mode, exit it
+    if (isCssFullscreen) {
+      setIsCssFullscreen(false);
+      setIsFullscreen(false);
+      try {
+        if (screen.orientation && (screen.orientation as any).unlock) {
+          (screen.orientation as any).unlock();
+        }
+      } catch {}
+      return;
     }
+
+    // 2. If in native standard or webkit fullscreen, exit it
+    const activeFs =
+      doc.fullscreenElement ||
+      doc.webkitFullscreenElement ||
+      doc.mozFullScreenElement ||
+      doc.msFullscreenElement;
+
+    if (activeFs) {
+      try {
+        if (doc.exitFullscreen) await doc.exitFullscreen();
+        else if (doc.webkitExitFullscreen) await doc.webkitExitFullscreen();
+        else if (doc.mozCancelFullScreen) await doc.mozCancelFullScreen();
+        else if (doc.msExitFullscreen) await doc.msExitFullscreen();
+      } catch (err) {
+        console.warn('Exit fullscreen error', err);
+      }
+      setIsFullscreen(false);
+      try {
+        if (screen.orientation && (screen.orientation as any).unlock) {
+          (screen.orientation as any).unlock();
+        }
+      } catch {}
+      return;
+    }
+
+    // 3. iPhone / iOS detection:
+    // iPhones do NOT support container.requestFullscreen(), they only support video.webkitEnterFullscreen()
+    const isIos =
+      /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+    if (isIos && video && typeof video.webkitEnterFullscreen === 'function' && !container?.requestFullscreen) {
+      try {
+        video.webkitEnterFullscreen();
+        setIsFullscreen(true);
+        return;
+      } catch (err) {
+        console.warn('video.webkitEnterFullscreen error:', err);
+      }
+    }
+
+    // 4. Try container fullscreen (Desktop, Android Chrome, iPadOS, Samsung Internet)
+    if (container) {
+      try {
+        if (container.requestFullscreen) {
+          await container.requestFullscreen();
+          setIsFullscreen(true);
+          try {
+            await (screen.orientation as any)?.lock?.('landscape').catch(() => {});
+          } catch {}
+          return;
+        } else if (container.webkitRequestFullscreen) {
+          await container.webkitRequestFullscreen();
+          setIsFullscreen(true);
+          return;
+        } else if (container.mozRequestFullScreen) {
+          await container.mozRequestFullScreen();
+          setIsFullscreen(true);
+          return;
+        } else if (container.msRequestFullscreen) {
+          await container.msRequestFullscreen();
+          setIsFullscreen(true);
+          return;
+        }
+      } catch (err) {
+        console.warn('Container requestFullscreen failed, trying video fallback:', err);
+      }
+    }
+
+    // 5. Try video element fullscreen (Fallback for Safari / mobile browsers)
+    if (video && typeof video.webkitEnterFullscreen === 'function') {
+      try {
+        video.webkitEnterFullscreen();
+        setIsFullscreen(true);
+        return;
+      } catch (err) {
+        console.warn('video.webkitEnterFullscreen failed:', err);
+      }
+    }
+
+    // 6. Universal Fallback: CSS Fullscreen (works 100% in in-app browsers, WebViews, etc.)
+    setIsCssFullscreen(true);
+    setIsFullscreen(true);
   };
 
   useEffect(() => {
     const handleFsChange = () => {
-      setIsFullscreen(Boolean(document.fullscreenElement));
+      const doc = document as any;
+      const fsElem =
+        doc.fullscreenElement ||
+        doc.webkitFullscreenElement ||
+        doc.mozFullScreenElement ||
+        doc.msFullscreenElement;
+      setIsFullscreen(Boolean(fsElem) || isCssFullscreen);
     };
+
+    const video = videoRef.current as any;
+    const handleWebkitBegin = () => setIsFullscreen(true);
+    const handleWebkitEnd = () => setIsFullscreen(false);
+
     document.addEventListener('fullscreenchange', handleFsChange);
-    return () => document.removeEventListener('fullscreenchange', handleFsChange);
-  }, []);
+    document.addEventListener('webkitfullscreenchange', handleFsChange);
+    document.addEventListener('mozfullscreenchange', handleFsChange);
+    document.addEventListener('MSFullscreenChange', handleFsChange);
+
+    if (video) {
+      video.addEventListener('webkitbeginfullscreen', handleWebkitBegin);
+      video.addEventListener('webkitendfullscreen', handleWebkitEnd);
+    }
+
+    let originalOverflow = '';
+    if (isCssFullscreen) {
+      originalOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+    }
+
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFsChange);
+      document.removeEventListener('webkitfullscreenchange', handleFsChange);
+      document.removeEventListener('mozfullscreenchange', handleFsChange);
+      document.removeEventListener('MSFullscreenChange', handleFsChange);
+      if (video) {
+        video.removeEventListener('webkitbeginfullscreen', handleWebkitBegin);
+        video.removeEventListener('webkitendfullscreen', handleWebkitEnd);
+      }
+      if (isCssFullscreen && originalOverflow !== undefined) {
+        document.body.style.overflow = originalOverflow;
+      }
+    };
+  }, [isCssFullscreen]);
 
   // Handle double-tap on touch devices for +-10s seek
   const handleTouchZone = (side: 'left' | 'right') => {
@@ -292,13 +418,19 @@ export function CustomPlayer({
       ref={containerRef}
       onMouseMove={resetControlsTimeout}
       onMouseEnter={() => setShowControls(true)}
-      className="relative aspect-video w-full rounded-2xl bg-black overflow-hidden group select-none shadow-2xl"
+      className={`relative w-full bg-black overflow-hidden group select-none shadow-2xl transition-all ${
+        isCssFullscreen
+          ? 'fixed inset-0 z-[99999] w-screen h-screen rounded-none'
+          : 'aspect-video rounded-2xl'
+      }`}
     >
       <video
         ref={videoRef}
         src={src}
         poster={poster}
         playsInline
+        webkit-playsinline="true"
+        x5-playsinline="true"
         onTimeUpdate={handleTimeUpdate}
         onLoadedMetadata={handleLoadedMetadata}
         onPlay={() => {
@@ -347,8 +479,19 @@ export function CustomPlayer({
         }`}
       >
         {/* Top Bar */}
-        <div className="p-4 flex items-center justify-between text-white drop-shadow">
+        <div className="p-3 sm:p-4 flex items-center justify-between text-white drop-shadow">
           <div className="text-sm font-semibold truncate max-w-[70%]">{title}</div>
+          {(isFullscreen || isCssFullscreen) && (
+            <button
+              type="button"
+              onClick={toggleFullscreen}
+              className="p-1.5 px-3 rounded-lg bg-black/60 hover:bg-black/80 text-white text-xs font-bold pointer-events-auto flex items-center gap-1.5 border border-white/20 backdrop-blur-md shadow-lg transition active:scale-95"
+              title="Exit Fullscreen"
+            >
+              <span>✕</span>
+              <span>បិទ (Exit)</span>
+            </button>
+          )}
         </div>
 
         {/* Center Big Play/Pause Button on Pause */}
@@ -512,15 +655,15 @@ export function CustomPlayer({
                 </button>
               )}
 
-              {/* Fullscreen Toggle — always visible, SVG icon */}
+              {/* Fullscreen Toggle — always visible, mobile thumb-friendly size */}
               <button
                 type="button"
                 onClick={toggleFullscreen}
-                className="w-9 h-9 flex items-center justify-center hover:text-amber-400 transition rounded-lg hover:bg-white/10 active:scale-95"
-                aria-label={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
-                title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+                className="w-10 h-10 min-w-[40px] flex items-center justify-center hover:text-amber-400 transition rounded-lg hover:bg-white/10 active:scale-90"
+                aria-label={isFullscreen || isCssFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+                title={isFullscreen || isCssFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
               >
-                {isFullscreen ? (
+                {isFullscreen || isCssFullscreen ? (
                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5">
                     <path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z"/>
                   </svg>
