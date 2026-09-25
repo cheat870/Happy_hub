@@ -39,3 +39,91 @@ export function formatBytes(bytes: number | null): string {
   }
   return `${value.toFixed(value >= 100 || i === 0 ? 0 : 1)} ${units[i]}`;
 }
+
+export interface VipCountdownInfo {
+  isLifetime: boolean;
+  isExpired: boolean;
+  days: number;
+  hours: number;
+  minutes: number;
+  seconds: number;
+  totalSeconds: number;
+  badgeText: string;
+  detailedText: string;
+  formattedDate: string;
+}
+
+export function getVipRemainingTime(vipExpiresAt?: string | null): VipCountdownInfo {
+  if (!vipExpiresAt) {
+    return {
+      isLifetime: true,
+      isExpired: false,
+      days: 9999,
+      hours: 0,
+      minutes: 0,
+      seconds: 0,
+      totalSeconds: Infinity,
+      badgeText: 'មួយជីវិត',
+      detailedText: 'សមាជិក VIP មួយជីវិត (Lifetime VIP)',
+      formattedDate: 'គ្មានថ្ងៃផុតកំណត់ (Lifetime)',
+    };
+  }
+
+  const expireTime = new Date(vipExpiresAt).getTime();
+  const diff = expireTime - Date.now();
+
+  if (isNaN(expireTime) || diff <= 0) {
+    return {
+      isLifetime: false,
+      isExpired: true,
+      days: 0,
+      hours: 0,
+      minutes: 0,
+      seconds: 0,
+      totalSeconds: 0,
+      badgeText: 'ផុតកំណត់',
+      detailedText: 'VIP បានផុតកំណត់ហើយ',
+      formattedDate: new Date(expireTime).toLocaleDateString('km-KH'),
+    };
+  }
+
+  const totalSeconds = Math.floor(diff / 1000);
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+
+  let badgeText = '';
+  let detailedText = '';
+
+  if (days > 0) {
+    badgeText = `${days} ថ្ងៃ`;
+    detailedText = `នៅសល់ ${days} ថ្ងៃ ${hours} ម៉ោង (${days}d ${hours}h)`;
+  } else if (hours > 0) {
+    badgeText = `${hours} ម៉ោង`;
+    detailedText = `នៅសល់ ${hours} ម៉ោង ${minutes} នាទី (${hours}h ${minutes}m)`;
+  } else {
+    badgeText = `${minutes} នាទី`;
+    detailedText = `នៅសល់ ${minutes} នាទី ${seconds} វិនាទី (${minutes}m ${seconds}s)`;
+  }
+
+  const formattedDate = new Date(expireTime).toLocaleDateString('km-KH', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  });
+
+  return {
+    isLifetime: false,
+    isExpired: false,
+    days,
+    hours,
+    minutes,
+    seconds,
+    totalSeconds,
+    badgeText,
+    detailedText,
+    formattedDate,
+  };
+}
+

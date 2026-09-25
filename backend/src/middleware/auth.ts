@@ -49,8 +49,18 @@ async function resolveUser(req: Request): Promise<User | null> {
   if (!token) return null;
   const payload = verifyToken(token);
   if (!payload) return null;
-  const user = await prisma.user.findUnique({ where: { id: payload.sub } });
+  let user = await prisma.user.findUnique({ where: { id: payload.sub } });
   if (!user || user.banned) return null;
+
+  // Auto-expire VIP if past expiry date
+  if (user.isVip && user.vipExpiresAt && user.vipExpiresAt < new Date()) {
+    user = await prisma.user.update({
+      where: { id: user.id },
+      data: { isVip: false, vipExpiresAt: null },
+    });
+    console.log(`[VIP Expired] User ${user.username} VIP has been auto-expired.`);
+  }
+
   return user;
 }
 

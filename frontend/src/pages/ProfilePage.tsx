@@ -7,6 +7,7 @@ import { Avatar } from '../components/Avatar';
 import { PagedVideoGrid } from '../components/PagedVideoGrid';
 import { EmptyState, Spinner } from '../components/ui';
 import { isOwnerSocheat } from '../components/ProtectedRoute';
+import { getVipRemainingTime } from '../utils/format';
 import type { ProfileUser } from '../types';
 
 interface ProfileResponse {
@@ -110,11 +111,20 @@ export function ProfilePage() {
                   <h1 className="truncate text-xl font-bold text-zinc-900 dark:text-zinc-50">
                     {user.name || user.username}
                   </h1>
-                  {user.role === 'ADMIN' && (
+                  {user.role === 'ADMIN' ? (
                     <span className="rounded-full border border-rose-500/30 bg-rose-500/15 px-2.5 py-0.5 text-xs font-extrabold uppercase tracking-wide text-rose-400 shadow-sm">
                       👑 Admin
                     </span>
-                  )}
+                  ) : user.isVip ? (
+                    <span className="rounded-full border border-amber-500/30 bg-amber-500/15 px-2.5 py-0.5 text-xs font-extrabold uppercase tracking-wide text-amber-500 shadow-sm flex items-center gap-1">
+                      👑 VIP
+                      {user.vipExpiresAt && (
+                        <span className="text-[10px] font-bold text-amber-400">
+                          • {getVipRemainingTime(user.vipExpiresAt).badgeText}
+                        </span>
+                      )}
+                    </span>
+                  ) : null}
                 </div>
                 <p className="truncate text-sm text-zinc-500 dark:text-zinc-400">@{user.username}</p>
               </div>
@@ -200,6 +210,36 @@ export function ProfilePage() {
               Joined {new Date(user.createdAt).toLocaleDateString()}
             </span>
           </div>
+
+          {/* VIP Membership Status Card */}
+          {user.isVip && (
+            <div className="mt-4 rounded-xl border border-amber-500/30 bg-gradient-to-r from-amber-500/15 via-yellow-500/10 to-transparent p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="text-2xl animate-pulse">👑</span>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-amber-600 dark:text-amber-400 text-sm">
+                      {user.role === 'ADMIN' ? '👑 Admin VIP Status' : 'គណនី VIP សកម្ម (Active VIP)'}
+                    </span>
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-600 dark:text-amber-300 font-extrabold">
+                      {user.role === 'ADMIN' ? 'Permanent' : getVipRemainingTime(user.vipExpiresAt).badgeText}
+                    </span>
+                  </div>
+                  <p className="text-xs text-zinc-600 dark:text-zinc-300 mt-0.5">
+                    {user.role === 'ADMIN'
+                      ? 'សិទ្ធិ VIP គ្មានដែនកំណត់ (Permanent Unlimited VIP)'
+                      : `⏳ ${getVipRemainingTime(user.vipExpiresAt).detailedText} • ផុតកំណត់: ${getVipRemainingTime(user.vipExpiresAt).formattedDate}`}
+                  </p>
+                </div>
+              </div>
+              <Link
+                to="/pornhub"
+                className="self-start sm:self-auto shrink-0 rounded-lg bg-gradient-to-r from-amber-500 to-yellow-400 px-3 py-1.5 text-xs font-bold text-black shadow hover:scale-105 active:scale-95 transition"
+              >
+                Watch VIP Content &rarr;
+              </Link>
+            </div>
+          )}
         </div>
       </div>
 

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useAuth } from '../context/AuthContext';
 import { api, errMessage } from '../services/api';
+import { getVipRemainingTime } from '../utils/format';
 import type { VipPlanKey, VipOrderResponse, VipStatusResponse } from '../types';
 
 interface VipModalProps {
@@ -76,6 +77,16 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'YEARLY' }: VipModalPr
   const [approvalStatus, setApprovalStatus] = useState<'IDLE' | 'PENDING' | 'APPROVED' | 'REJECTED'>('IDLE');
   const [lastSubmittedPlan, setLastSubmittedPlan] = useState<string>('');
   const [lastSubmittedAmount, setLastSubmittedAmount] = useState<number>(0);
+
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const interval = setInterval(() => setTick((t) => t + 1), 1000);
+    return () => clearInterval(interval);
+  }, [isOpen]);
+
+  const vipCountdown = getVipRemainingTime(user?.vipExpiresAt);
 
   const currentPlanConfig =
     PLANS.find((p) => p.key === (orderData?.order?.plan || selectedPlan)) || PLANS[1];
@@ -320,22 +331,64 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'YEARLY' }: VipModalPr
         {/* Content Body */}
         <div className="p-6 overflow-y-auto space-y-6">
 
-          {/* Active VIP Banner if user already has VIP and idle */}
+          {/* Active VIP Banner with Live Days Countdown */}
           {isVip && !orderData && approvalStatus === 'IDLE' && (
-            <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 flex items-start gap-3">
-              <span className="text-2xl">👑</span>
-              <div className="text-sm">
-                <p className="font-semibold text-amber-200">You are an active VIP Member!</p>
-                <p className="text-xs text-amber-300/80 mt-0.5">
-                  {vipStatus?.isLifetime || !user?.vipExpiresAt
-                    ? 'Permanent Lifetime VIP status activated.'
-                    : `Your membership expires on ${new Date(user?.vipExpiresAt || '').toLocaleDateString('km-KH', {
-                        year: 'numeric',
-                        month: 'short',
-                        day: 'numeric',
-                      })}. You can extend it anytime below.`}
-                </p>
+            <div className="rounded-2xl bg-gradient-to-br from-amber-500/15 via-yellow-500/10 to-neutral-900 border border-amber-500/30 p-5 text-amber-300 shadow-lg">
+              <div className="flex items-center justify-between gap-3 mb-2">
+                <div className="flex items-center gap-2.5">
+                  <span className="text-2xl animate-bounce">👑</span>
+                  <div>
+                    <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                      <span>អ្នកជាសមាជិក VIP សកម្ម</span>
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 font-extrabold uppercase">
+                        {user?.role === 'ADMIN' ? 'Admin VIP' : vipCountdown.badgeText}
+                      </span>
+                    </h3>
+                    <p className="text-xs text-neutral-400 mt-0.5">
+                      {user?.role === 'ADMIN'
+                        ? 'គណនី Admin មានសិទ្ធិ VIP ពេញលេញជាអចិន្ត្រៃយ៍ (Permanent VIP)'
+                        : `ផុតកំណត់នៅថ្ងៃ: ${vipCountdown.formattedDate}`}
+                    </p>
+                  </div>
+                </div>
               </div>
+
+              {/* Countdown Digits Grid */}
+              {user?.role !== 'ADMIN' && user?.vipExpiresAt && !vipCountdown.isExpired && (
+                <div className="mt-3 pt-3 border-t border-amber-500/20">
+                  <div className="text-[11px] font-semibold text-amber-200 mb-2 flex items-center gap-1.5">
+                    <span>⏳</span>
+                    <span>រយៈពេលនៅសល់រាប់ថយក្រោយ (Countdown):</span>
+                  </div>
+                  <div className="grid grid-cols-4 gap-2 text-center">
+                    <div className="rounded-xl bg-black/50 border border-amber-500/25 p-2 shadow-inner">
+                      <div className="text-xl font-black text-amber-400 font-mono">{vipCountdown.days}</div>
+                      <div className="text-[10px] text-neutral-400 font-medium">ថ្ងៃ (Days)</div>
+                    </div>
+                    <div className="rounded-xl bg-black/50 border border-amber-500/25 p-2 shadow-inner">
+                      <div className="text-xl font-black text-amber-400 font-mono">
+                        {String(vipCountdown.hours).padStart(2, '0')}
+                      </div>
+                      <div className="text-[10px] text-neutral-400 font-medium">ម៉ោង (Hours)</div>
+                    </div>
+                    <div className="rounded-xl bg-black/50 border border-amber-500/25 p-2 shadow-inner">
+                      <div className="text-xl font-black text-amber-400 font-mono">
+                        {String(vipCountdown.minutes).padStart(2, '0')}
+                      </div>
+                      <div className="text-[10px] text-neutral-400 font-medium">នាទី (Mins)</div>
+                    </div>
+                    <div className="rounded-xl bg-black/50 border border-amber-500/25 p-2 shadow-inner">
+                      <div className="text-xl font-black text-amber-400 font-mono">
+                        {String(vipCountdown.seconds).padStart(2, '0')}
+                      </div>
+                      <div className="text-[10px] text-neutral-400 font-medium">វិនាទី (Secs)</div>
+                    </div>
+                  </div>
+                  <p className="text-[11px] text-neutral-400 mt-2.5 text-center">
+                    💡 អ្នកអាចបន្តសុពលភាព VIP បន្ថែម (Extend Plan) បានគ្រប់ពេលខាងក្រោម
+                  </p>
+                </div>
+              )}
             </div>
           )}
 

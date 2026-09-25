@@ -65,6 +65,23 @@ async function main() {
     console.log(`  Telegram Webhook: https://happy-hub-1tzq.onrender.com/telegram/webhook`);
     // Register Telegram Webhook on startup
     registerTelegramWebhook().catch((err) => console.error('[Webhook Init Error]', err));
+
+    // Active VIP auto-expiry checker (runs on startup, then every 60 seconds)
+    const runVipExpiry = async () => {
+      try {
+        const result = await prisma.user.updateMany({
+          where: { isVip: true, vipExpiresAt: { lt: new Date() } },
+          data: { isVip: false, vipExpiresAt: null },
+        });
+        if (result.count > 0) {
+          console.log(`[VIP Cron] Auto-expired ${result.count} VIP membership(s).`);
+        }
+      } catch (err) {
+        console.error('[VIP Cron Error]', err);
+      }
+    };
+    runVipExpiry(); // Run once on startup
+    setInterval(runVipExpiry, 60 * 1000); // Check every 60 seconds
   });
 }
 

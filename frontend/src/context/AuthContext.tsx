@@ -131,6 +131,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return new Date(user.vipExpiresAt) > new Date();
   }, [user]);
 
+  // Live VIP auto-expiry timer: automatically refreshes and revokes VIP status the instant expiration time passes
+  useEffect(() => {
+    if (!user || user.role === 'ADMIN' || !user.isVip || !user.vipExpiresAt) return;
+    const expireTime = new Date(user.vipExpiresAt).getTime();
+    const remaining = expireTime - Date.now();
+    if (remaining <= 0) {
+      refreshUser();
+      return;
+    }
+    const timeoutDelay = Math.min(remaining + 1000, 24 * 60 * 60 * 1000);
+    const timer = setTimeout(() => {
+      refreshUser();
+    }, timeoutDelay);
+    return () => clearTimeout(timer);
+  }, [user, refreshUser]);
+
   const value = useMemo(
     () => ({ user, loading, isVip, setUser, refreshUser, login, register, quickLogin, logout, signInWithGoogle }),
     [user, loading, isVip, refreshUser, login, register, quickLogin, logout, signInWithGoogle]

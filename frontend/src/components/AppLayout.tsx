@@ -7,6 +7,7 @@ import { api } from '../services/api';
 import { Avatar } from './Avatar';
 import { VipModal } from './VipModal';
 import { isOwnerSocheat } from './ProtectedRoute';
+import { getVipRemainingTime } from '../utils/format';
 
 function useUnreadCount(enabled: boolean) {
   const [unread, setUnread] = useState(0);
@@ -96,6 +97,8 @@ function UserMenu({ onOpenVipModal }: { onOpenVipModal: () => void }) {
   };
 
   if (!user) return null;
+  const vipCountdown = getVipRemainingTime(user.vipExpiresAt);
+
   return (
     <div className="relative" ref={ref}>
       <button onClick={() => setOpen((o) => !o)} aria-label="Account menu" className="relative">
@@ -110,14 +113,14 @@ function UserMenu({ onOpenVipModal }: { onOpenVipModal: () => void }) {
         ) : isVip ? (
           <span
             className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-amber-500 text-[9px] text-black shadow font-bold"
-            title="VIP Member"
+            title={`VIP Member (${vipCountdown.badgeText})`}
           >
             👑
           </span>
         ) : null}
       </button>
       {open && (
-        <div className="absolute right-0 z-40 mt-2 w-60 overflow-hidden rounded-xl border border-zinc-200 bg-white py-1 shadow-xl dark:border-zinc-700 dark:bg-zinc-900">
+        <div className="absolute right-0 z-40 mt-2 w-64 overflow-hidden rounded-xl border border-zinc-200 bg-white py-1 shadow-xl dark:border-zinc-700 dark:bg-zinc-900">
           <div className="border-b border-zinc-200 px-4 py-3 dark:border-zinc-700">
             <div className="flex items-center justify-between gap-2">
               <p className="truncate text-sm font-semibold flex items-center gap-1">
@@ -147,6 +150,28 @@ function UserMenu({ onOpenVipModal }: { onOpenVipModal: () => void }) {
               )}
             </div>
             <p className="truncate text-xs text-zinc-500">@{user.username}</p>
+
+            {/* Live VIP Countdown Card inside Profile Dropdown */}
+            {isVip && (
+              <div className="mt-2.5 rounded-lg border border-amber-500/30 bg-gradient-to-br from-amber-500/15 via-yellow-500/10 to-transparent p-2.5">
+                <div className="flex items-center justify-between text-xs font-bold text-amber-500 dark:text-amber-400">
+                  <span className="flex items-center gap-1">
+                    <span>👑</span> VIP Active
+                  </span>
+                  <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-black text-amber-400">
+                    {user.role === 'ADMIN' ? 'Admin' : vipCountdown.badgeText}
+                  </span>
+                </div>
+                <p className="mt-1 text-[11px] font-medium text-amber-700 dark:text-amber-200">
+                  {user.role === 'ADMIN' ? '👑 Admin VIP គ្មានដែនកំណត់' : `⏳ ${vipCountdown.detailedText}`}
+                </p>
+                {user.role !== 'ADMIN' && user.vipExpiresAt && (
+                  <p className="mt-0.5 text-[10px] text-zinc-400 dark:text-zinc-500">
+                    ផុតកំណត់: {vipCountdown.formattedDate}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
 
           <button
@@ -161,7 +186,7 @@ function UserMenu({ onOpenVipModal }: { onOpenVipModal: () => void }) {
               <span>👑</span> VIP Club (KHQR)
             </span>
             <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400">
-              {isVip ? 'Active' : 'Upgrade'}
+              {isVip ? (user.role === 'ADMIN' ? 'Active' : vipCountdown.badgeText) : 'Upgrade'}
             </span>
           </button>
 
@@ -259,9 +284,17 @@ function SideNav({ className, onOpenVipModal }: { className?: string; onOpenVipM
         <div className="flex-1 min-w-0">
           <div className="text-xs font-bold leading-tight flex items-center justify-between">
             <span>VIP Club</span>
-            {isVip && <span className="text-[9px] text-amber-400 font-extrabold uppercase">Active</span>}
+            {isVip && (
+              <span className="text-[9px] text-amber-400 font-black uppercase px-1 py-0.5 rounded bg-amber-500/20">
+                {user?.role === 'ADMIN' ? 'Admin' : getVipRemainingTime(user?.vipExpiresAt).badgeText}
+              </span>
+            )}
           </div>
-          <div className="text-[10px] opacity-75 font-normal truncate">1080p Downloads & VIP</div>
+          <div className="text-[10px] opacity-75 font-normal truncate">
+            {isVip && user?.vipExpiresAt
+              ? getVipRemainingTime(user.vipExpiresAt).detailedText
+              : '1080p Downloads & VIP'}
+          </div>
         </div>
       </button>
 
@@ -321,7 +354,7 @@ function BottomNav() {
 }
 
 export function AppLayout(): ReactNode {
-  const { user, refreshUser } = useAuth();
+  const { user, isVip, refreshUser } = useAuth();
   const { toast } = useToast();
   const { theme, toggle } = useTheme();
   const location = useLocation();
@@ -360,16 +393,30 @@ export function AppLayout(): ReactNode {
           </Link>
           <SearchBar />
           <div className="ml-auto flex shrink-0 items-center gap-1.5">
-            {/* VIP Club Button */}
-            <button
-              type="button"
-              onClick={() => setVipModalOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-black bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 text-black shadow-md hover:scale-105 active:scale-95 transition"
-              title="HappyHub VIP Club"
-            >
-              <span>👑</span>
-              <span>VIP</span>
-            </button>
+            {/* VIP Club Button with Live Countdown */}
+            {(() => {
+              const vipCountdown = isVip ? getVipRemainingTime(user?.vipExpiresAt) : null;
+              return (
+                <button
+                  type="button"
+                  onClick={() => setVipModalOpen(true)}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-black shadow-md transition ${
+                    isVip
+                      ? 'bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 text-black hover:scale-105 active:scale-95 ring-2 ring-amber-400/40'
+                      : 'bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 text-black hover:scale-105 active:scale-95'
+                  }`}
+                  title={isVip ? `VIP Active: ${vipCountdown?.detailedText}` : 'HappyHub VIP Club'}
+                >
+                  <span>👑</span>
+                  <span>VIP</span>
+                  {isVip && vipCountdown && (
+                    <span className="rounded-full bg-black/20 px-1.5 py-0.5 text-[10px] font-black text-black">
+                      {user?.role === 'ADMIN' ? 'Admin' : vipCountdown.badgeText}
+                    </span>
+                  )}
+                </button>
+              );
+            })()}
 
             <button
               onClick={toggle}
