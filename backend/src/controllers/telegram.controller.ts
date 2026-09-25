@@ -99,12 +99,20 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
         const planConfig = VIP_PLANS[order.plan] || VIP_PLANS.MONTHLY;
         let newExpiresAt: Date | null = null;
 
+        // Fetch fresh user from DB to ensure we have the exact current vipExpiresAt
+        const freshUser = await prisma.user.findUnique({ where: { id: order.userId } });
+
         if (planConfig.durationDays !== null) {
+          const currentExpiry = freshUser?.vipExpiresAt ? new Date(freshUser.vipExpiresAt) : null;
+          // If user currently has active VIP with future expiry, add on top of existing remaining time
           const baseDate =
-            order.user.isVip && order.user.vipExpiresAt && new Date(order.user.vipExpiresAt) > new Date()
-              ? new Date(order.user.vipExpiresAt)
+            currentExpiry && currentExpiry.getTime() > Date.now()
+              ? currentExpiry
               : new Date();
           newExpiresAt = new Date(baseDate.getTime() + planConfig.durationDays * 24 * 60 * 60 * 1000);
+        } else {
+          // Lifetime VIP
+          newExpiresAt = null;
         }
 
         const [updatedOrder, updatedUser] = await prisma.$transaction([

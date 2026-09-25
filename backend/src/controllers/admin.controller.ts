@@ -176,9 +176,22 @@ export const toggleUserVip = [
     const existing = await prisma.user.findUnique({ where: { id: userId } });
     if (!existing) throw new ApiError(404, 'User not found');
 
-    const vipExpiresAt = isVip
-      ? (days ? new Date(Date.now() + days * 24 * 60 * 60 * 1000) : null)
-      : null;
+    let vipExpiresAt: Date | null = null;
+    if (isVip) {
+      if (days) {
+        const currentExpiry = existing.vipExpiresAt ? new Date(existing.vipExpiresAt) : null;
+        // If user already has active VIP with future expiry, add on top of existing remaining time
+        const baseDate =
+          currentExpiry && currentExpiry.getTime() > Date.now()
+            ? currentExpiry
+            : new Date();
+        vipExpiresAt = new Date(baseDate.getTime() + days * 24 * 60 * 60 * 1000);
+      } else {
+        vipExpiresAt = null; // Lifetime VIP
+      }
+    } else {
+      vipExpiresAt = null; // Revoke VIP
+    }
 
     const user = await prisma.user.update({
       where: { id: userId },
