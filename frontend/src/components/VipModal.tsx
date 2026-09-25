@@ -23,40 +23,40 @@ const PLANS: {
   downloadName: string;
 }[] = [
   {
-    key: 'MONTHLY',
-    title: '1 Month VIP',
+    key: 'PLAN_15D',
+    title: '15 ថ្ងៃ (15 Days)',
     price: '$1.00',
-    period: '/ 30 Days',
+    period: '/ 15 ថ្ងៃ',
     qrThumb: '/aba_card_1usd.png',
     qrStandee: '/aba_khqr_1usd.png',
     downloadName: 'ABA_KHQR_1USD_SopheapSocheat.png',
-    desc: 'Full VIP access, 1080p downloads, and exclusive videos for 1 month.',
+    desc: 'ទស្សនាវីដេអូគ្រប់កម្រិត និងទាញយក MP4 បានដោយសេរីរយៈពេល 15 ថ្ងៃពេញ។',
   },
   {
-    key: 'YEARLY',
-    title: '1 Year VIP',
+    key: 'PLAN_2M',
+    title: '2 ខែ (2 Months)',
     price: '$5.00',
-    period: '/ 12 Months',
-    badge: 'Popular • Save 58%',
+    period: '/ 2 ខែ (60 ថ្ងៃ)',
+    badge: 'ពេញនិយម • Popular',
     qrThumb: '/aba_card_5usd.png',
     qrStandee: '/aba_khqr_5usd.png',
     downloadName: 'ABA_KHQR_5USD_SopheapSocheat.png',
-    desc: 'Our most popular plan. Save more than half price for a whole year.',
+    desc: 'កញ្ចប់ពេញនិយមបំផុត ចំណេញច្រើន ប្រើប្រាស់បាន 2 ខែពេញ (60 ថ្ងៃ)។',
   },
   {
-    key: 'LIFETIME',
-    title: 'Lifetime VIP',
+    key: 'PLAN_6M',
+    title: '6 ខែ (6 Months)',
     price: '$10.00',
-    period: '/ Forever',
-    badge: '👑 Best Value',
+    period: '/ 6 ខែ (180 ថ្ងៃ)',
+    badge: '👑 តម្លៃល្អបំផុត • Best Value',
     qrThumb: '/aba_card_10usd.png',
     qrStandee: '/aba_khqr_10usd.png',
     downloadName: 'ABA_KHQR_10USD_SopheapSocheat.png',
-    desc: 'Pay once, keep VIP status forever. Never worry about renewal.',
+    desc: 'កញ្ចប់ពិសេសបំផុត ប្រើប្រាស់បានរហូតដល់ 6 ខែពេញ (180 ថ្ងៃ) គ្មានការរំខាន។',
   },
 ];
 
-export function VipModal({ isOpen, onClose, defaultPlan = 'YEARLY' }: VipModalProps) {
+export function VipModal({ isOpen, onClose, defaultPlan = 'PLAN_2M' }: VipModalProps) {
   const { user, isVip, refreshUser } = useAuth();
   const [selectedPlan, setSelectedPlan] = useState<VipPlanKey>(defaultPlan);
   const [loading, setLoading] = useState(false);
@@ -89,7 +89,11 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'YEARLY' }: VipModalPr
   const vipCountdown = getVipRemainingTime(user?.vipExpiresAt);
 
   const currentPlanConfig =
-    PLANS.find((p) => p.key === (orderData?.order?.plan || selectedPlan)) || PLANS[1];
+    PLANS.find((p) => p.key === (orderData?.order?.plan || selectedPlan)) ||
+    (orderData?.order?.plan === 'MONTHLY' || selectedPlan === 'MONTHLY' ? PLANS[0] : null) ||
+    (orderData?.order?.plan === 'YEARLY' || selectedPlan === 'YEARLY' ? PLANS[1] : null) ||
+    (orderData?.order?.plan === 'LIFETIME' || selectedPlan === 'LIFETIME' ? PLANS[2] : null) ||
+    PLANS[1];
 
   useEffect(() => {
     if (isOpen && user) {

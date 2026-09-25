@@ -96,7 +96,7 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
       const nowStr = new Date().toLocaleString('en-US', { timeZone: 'Asia/Phnom_Penh' });
 
       if (isApprove) {
-        const planConfig = VIP_PLANS[order.plan] || VIP_PLANS.MONTHLY;
+        const planConfig = VIP_PLANS[order.plan] || VIP_PLANS.PLAN_15D || VIP_PLANS.MONTHLY;
         let newExpiresAt: Date | null = null;
 
         // Fetch fresh user from DB to ensure we have the exact current vipExpiresAt

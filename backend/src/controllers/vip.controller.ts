@@ -13,13 +13,17 @@ import { sendTelegramVipAlert } from '../utils/telegram';
 import { sendVipApprovedEmail } from '../services/email.service';
 
 export const VIP_PLANS: Record<string, { name: string; amount: number; durationDays: number | null }> = {
-  MONTHLY: { name: 'VIP Monthly (1 Month)', amount: 1.0, durationDays: 30 },
-  YEARLY: { name: 'VIP Yearly (1 Year)', amount: 5.0, durationDays: 365 },
-  LIFETIME: { name: 'VIP Lifetime (Permanent)', amount: 10.0, durationDays: null },
+  PLAN_15D: { name: 'VIP 15 ថ្ងៃ (15 Days)', amount: 1.0, durationDays: 15 },
+  PLAN_2M: { name: 'VIP 2 ខែ (2 Months)', amount: 5.0, durationDays: 60 },
+  PLAN_6M: { name: 'VIP 6 ខែ (6 Months)', amount: 10.0, durationDays: 180 },
+  // Backward compatibility aliases
+  MONTHLY: { name: 'VIP 15 ថ្ងៃ (15 Days)', amount: 1.0, durationDays: 15 },
+  YEARLY: { name: 'VIP 2 ខែ (2 Months)', amount: 5.0, durationDays: 60 },
+  LIFETIME: { name: 'VIP 6 ខែ (6 Months)', amount: 10.0, durationDays: 180 },
 };
 
 const createOrderSchema = z.object({
-  plan: z.enum(['MONTHLY', 'YEARLY', 'LIFETIME']),
+  plan: z.enum(['PLAN_15D', 'PLAN_2M', 'PLAN_6M', 'MONTHLY', 'YEARLY', 'LIFETIME']),
 });
 
 const MERCHANT_NAME = 'SOPHEAP SOCHEAT';
@@ -127,7 +131,7 @@ export const confirmOrder = [
     });
 
     // Dispatch instant Telegram alert with Approve & Reject buttons to Admin
-    const planConfig = VIP_PLANS[order.plan] || VIP_PLANS.MONTHLY;
+    const planConfig = VIP_PLANS[order.plan] || VIP_PLANS.PLAN_15D || VIP_PLANS.MONTHLY;
     sendTelegramVipAlert({
       userName: user.name || user.username,
       userEmail: user.email,
@@ -175,7 +179,7 @@ export const approveOrder = asyncHandler(async (req: Request, res: Response) => 
     throw new ApiError(404, 'VIP order not found');
   }
 
-  const planConfig = VIP_PLANS[order.plan] || VIP_PLANS.MONTHLY;
+  const planConfig = VIP_PLANS[order.plan] || VIP_PLANS.PLAN_15D || VIP_PLANS.MONTHLY;
   let newExpiresAt: Date | null = null;
 
   // Fetch fresh user from DB to ensure we have the exact current vipExpiresAt

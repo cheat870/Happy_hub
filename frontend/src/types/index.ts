@@ -147,12 +147,12 @@ export interface PornhubVideo {
   platform: 'pornhub';
 }
 
-export type VipPlanKey = 'MONTHLY' | 'YEARLY' | 'LIFETIME';
+export type VipPlanKey = 'PLAN_15D' | 'PLAN_2M' | 'PLAN_6M' | 'MONTHLY' | 'YEARLY' | 'LIFETIME';
 
 export interface VipOrder {
   id: string;
   userId: string;
-  plan: VipPlanKey;
+  plan: string;
   amount: number;
   status: 'PENDING' | 'COMPLETED' | 'CANCELLED';
   qrPayload?: string | null;
@@ -166,7 +166,7 @@ export interface VipStatusResponse {
   vipExpiresAt: string | null;
   isLifetime: boolean;
   orders: VipOrder[];
-  plans: Record<VipPlanKey, { name: string; amount: number; durationDays: number | null }>;
+  plans: Record<string, { name: string; amount: number; durationDays: number | null }>;
   merchantName: string;
   bakongAccount: string;
   accountNumber?: string;
