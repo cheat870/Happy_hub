@@ -32,6 +32,12 @@ async function main() {
     if (res.count > 0) {
       console.log(`[Admin Upgrade] Upgraded ${res.count} account(s) to ADMIN role.`);
     }
+
+    // Ensure all ADMIN accounts have permanent VIP without expiry date
+    await prisma.user.updateMany({
+      where: { role: 'ADMIN' },
+      data: { isVip: true, vipExpiresAt: null },
+    });
   } catch (err) {
     console.error('Failed to run auto-admin update:', err);
   }

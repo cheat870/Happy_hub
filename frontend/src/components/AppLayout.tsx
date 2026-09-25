@@ -291,7 +291,7 @@ function SideNav({ className, onOpenVipModal }: { className?: string; onOpenVipM
             )}
           </div>
           <div className="text-[10px] opacity-75 font-normal truncate">
-            {isVip && user?.vipExpiresAt
+            {user?.role !== 'ADMIN' && isVip && user?.vipExpiresAt
               ? getVipRemainingTime(user.vipExpiresAt).detailedText
               : '1080p Downloads & VIP'}
           </div>
@@ -405,7 +405,8 @@ export function AppLayout(): ReactNode {
           <div className="ml-auto flex shrink-0 items-center gap-1.5">
             {/* VIP Club Button with Live Countdown */}
             {(() => {
-              const vipCountdown = isVip ? getVipRemainingTime(user?.vipExpiresAt) : null;
+              const isAdmin = user?.role === 'ADMIN';
+              const vipCountdown = isVip && !isAdmin ? getVipRemainingTime(user?.vipExpiresAt) : null;
               return (
                 <button
                   type="button"
@@ -415,13 +416,13 @@ export function AppLayout(): ReactNode {
                       ? 'bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 text-black hover:scale-105 active:scale-95 ring-2 ring-amber-400/40'
                       : 'bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 text-black hover:scale-105 active:scale-95'
                   }`}
-                  title={isVip ? `VIP Active: ${vipCountdown?.detailedText}` : 'HappyHub VIP Club'}
+                  title={isAdmin ? '👑 HappyHub Admin' : isVip ? `VIP Active: ${vipCountdown?.detailedText}` : 'HappyHub VIP Club'}
                 >
                   <span>👑</span>
                   <span>VIP</span>
-                  {isVip && vipCountdown && (
+                  {vipCountdown && (
                     <span className="rounded-full bg-black/20 px-1.5 py-0.5 text-[10px] font-black text-black">
-                      {user?.role === 'ADMIN' ? 'Admin' : vipCountdown.badgeText}
+                      {vipCountdown.badgeText}
                     </span>
                   )}
                 </button>
