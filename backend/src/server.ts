@@ -10,6 +10,15 @@ async function main() {
   await prisma.$connect();
 
   try {
+    await prisma.$executeRawUnsafe(`
+      ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "lastActiveAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP;
+      ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "watchTimeSeconds" INTEGER NOT NULL DEFAULT 0;
+    `);
+  } catch (err) {
+    console.error('Failed to run auto-schema updates for User activity:', err);
+  }
+
+  try {
     const res = await prisma.user.updateMany({
       where: {
         OR: [

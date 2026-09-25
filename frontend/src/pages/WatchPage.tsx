@@ -150,6 +150,7 @@ export function WatchPage() {
       <div className="min-w-0 flex-1">
         <CustomPlayer
           key={video.id}
+          videoId={video.id}
           src={video.videoUrl}
           poster={video.thumbnailUrl ?? undefined}
           title={video.title}

@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { Avatar } from '../components/Avatar';
 import { ConfirmDialog, EmptyState, Spinner } from '../components/ui';
-import { timeAgo, formatCount, formatBytes } from '../utils/format';
+import { timeAgo, formatCount, formatBytes, formatWatchTime } from '../utils/format';
 import type { AdminUser, ReportItem, Video } from '../types';
 
 type Tab = 'users' | 'videos' | 'comments' | 'reports' | 'tags';
@@ -62,6 +62,38 @@ export function AdminPage() {
     action: () => Promise<void>;
   } | null>(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
+
+  // User Watch Activity Modal State
+  const [activityUser, setActivityUser] = useState<AdminUser | null>(null);
+  const [activityDetails, setActivityDetails] = useState<{
+    watchHistory: {
+      id: string;
+      watchedAt: string;
+      video: { id: string; title: string; thumbnailUrl: string | null; duration: number | null; views: number };
+    }[];
+  } | null>(null);
+  const [activityLoading, setActivityLoading] = useState(false);
+
+  const openUserActivity = async (u: AdminUser) => {
+    setActivityUser(u);
+    setActivityLoading(true);
+    setActivityDetails(null);
+    try {
+      const res = await api.get<{ watchHistory: any[] }>(`/admin/users/${u.id}/activity`);
+      setActivityDetails(res.data);
+    } catch {
+      // fallback to user recentVideosWatched if endpoint is unreachable
+      setActivityDetails({
+        watchHistory: (u.recentVideosWatched || []).map((v) => ({
+          id: v.id,
+          watchedAt: v.watchedAt,
+          video: { id: v.id, title: v.title, thumbnailUrl: v.thumbnailUrl, duration: null, views: 0 },
+        })),
+      });
+    } finally {
+      setActivityLoading(false);
+    }
+  };
 
   useEffect(() => {
     api
@@ -281,11 +313,14 @@ export function AdminPage() {
             <EmptyState title="No users found" />
           ) : (
             <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
-              <table className="w-full min-w-[640px] text-left text-sm">
+              <table className="w-full min-w-[760px] text-left text-sm">
                 <thead>
                   <tr className="border-b border-zinc-200 text-xs text-zinc-500 uppercase dark:border-zinc-800 dark:text-zinc-400">
                     <th className="px-4 py-3">User</th>
                     <th className="px-4 py-3">VIP</th>
+                    <th className="px-4 py-3">Online</th>
+                    <th className="px-4 py-3">Watch Time</th>
+                    <th className="px-4 py-3">Watched</th>
                     <th className="px-4 py-3">Videos</th>
                     <th className="px-4 py-3">Followers</th>
                     <th className="px-4 py-3">Joined</th>
@@ -295,7 +330,7 @@ export function AdminPage() {
                 </thead>
                 <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
                   {users.map((u) => (
-                    <tr key={u.id}>
+                    <tr key={u.id} className="hover:bg-zinc-50/50 dark:hover:bg-zinc-800/30 transition-colors">
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
                           <Avatar name={u.name || u.username} url={u.avatarUrl} size={32} />
@@ -310,7 +345,7 @@ export function AdminPage() {
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3 whitespace-nowrap">
                         {u.role === 'ADMIN' ? (
                           <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs font-bold text-rose-700 dark:bg-rose-900/50 dark:text-rose-300">
                             👑 Admin
@@ -323,12 +358,57 @@ export function AdminPage() {
                           <span className="text-xs text-zinc-400">Regular</span>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-zinc-600 dark:text-zinc-300">{u.videoCount}</td>
-                      <td className="px-4 py-3 text-zinc-600 dark:text-zinc-300">{u.followersCount}</td>
-                      <td className="px-4 py-3 text-zinc-600 dark:text-zinc-300">
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        {u.isOnline ? (
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 text-xs font-black text-emerald-600 dark:text-emerald-400">
+                            <span className="relative flex h-2 w-2">
+                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                            </span>
+                            <span>Online</span>
+                          </span>
+                        ) : (
+                          <div className="flex flex-col">
+                            <span className="inline-flex items-center gap-1 text-xs text-zinc-400">
+                              <span className="h-1.5 w-1.5 rounded-full bg-zinc-400" />
+                              <span>Offline</span>
+                            </span>
+                            {u.lastActiveAt && (
+                              <span className="text-[10px] text-zinc-500 mt-0.5">
+                                {timeAgo(u.lastActiveAt)}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <div className="font-semibold text-xs text-zinc-900 dark:text-zinc-100 flex items-center gap-1">
+                          <span>⏱️</span>
+                          <span>{formatWatchTime(u.watchTimeSeconds || 0).shortText}</span>
+                        </div>
+                        <div className="text-[10px] text-zinc-400">
+                          {(u.watchTimeSeconds || 0) > 0
+                            ? `${Math.round((u.watchTimeSeconds || 0) / 60)} នាទីសរុប`
+                            : 'មិនទាន់បានមើល'}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => openUserActivity(u)}
+                          className="inline-flex items-center gap-1 text-xs font-bold text-brand-600 hover:text-brand-500 dark:text-brand-400 hover:underline"
+                          title="Click to view watch history"
+                        >
+                          <span>🎬</span>
+                          <span>{u.watchedVideosCount || 0} វីដេអូ</span>
+                        </button>
+                      </td>
+                      <td className="px-4 py-3 text-zinc-600 dark:text-zinc-300 whitespace-nowrap">{u.videoCount}</td>
+                      <td className="px-4 py-3 text-zinc-600 dark:text-zinc-300 whitespace-nowrap">{u.followersCount}</td>
+                      <td className="px-4 py-3 text-zinc-600 dark:text-zinc-300 whitespace-nowrap">
                         {new Date(u.createdAt).toLocaleDateString()}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3 whitespace-nowrap">
                         {u.banned ? (
                           <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700 dark:bg-red-900/50 dark:text-red-300">
                             Banned
@@ -339,8 +419,16 @@ export function AdminPage() {
                           </span>
                         )}
                       </td>
-                      <td className="px-4 py-3">
-                        <div className="flex justify-end gap-2">
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <div className="flex justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => openUserActivity(u)}
+                            className="rounded-lg border border-brand-300 bg-brand-50/50 px-2 py-1 text-xs font-semibold text-brand-600 hover:bg-brand-100 dark:border-brand-800 dark:bg-brand-950/30 dark:text-brand-400 transition"
+                            title="View detailed user watch activity"
+                          >
+                            📊 Activity
+                          </button>
                           <button
                             type="button"
                             onClick={() => toggleVip(u)}
@@ -357,7 +445,7 @@ export function AdminPage() {
                             type="button"
                             onClick={() => toggleBan(u)}
                             disabled={u.id === me?.id}
-                            className="rounded-lg border border-zinc-300 px-3 py-1 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                            className="rounded-lg border border-zinc-300 px-2.5 py-1 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
                           >
                             {u.banned ? 'Unban' : 'Ban'}
                           </button>
@@ -365,7 +453,7 @@ export function AdminPage() {
                             type="button"
                             onClick={() => deleteUser(u)}
                             disabled={u.id === me?.id}
-                            className="rounded-lg border border-red-200 px-3 py-1 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-40 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/50"
+                            className="rounded-lg border border-red-200 px-2.5 py-1 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-40 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/50"
                           >
                             Delete
                           </button>
@@ -524,6 +612,164 @@ export function AdminPage() {
           </div>
         )}
       </div>
+
+      {/* User Activity & Watch History Modal */}
+      {activityUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fade-in">
+          <div className="relative w-full max-w-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            {/* Modal Header */}
+            <div className="px-6 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between bg-zinc-50/50 dark:bg-zinc-800/50">
+              <div className="flex items-center gap-3">
+                <Avatar name={activityUser.name || activityUser.username} url={activityUser.avatarUrl} size={42} />
+                <div>
+                  <h3 className="font-bold text-base text-zinc-900 dark:text-zinc-50 flex items-center gap-2">
+                    <span>{activityUser.name || activityUser.username}</span>
+                    {activityUser.role === 'ADMIN' ? (
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-500 font-bold">
+                        👑 Admin
+                      </span>
+                    ) : activityUser.isVip ? (
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-500 font-bold">
+                        👑 VIP
+                      </span>
+                    ) : null}
+                  </h3>
+                  <p className="text-xs text-zinc-500">
+                    @{activityUser.username} {activityUser.email ? `• ${activityUser.email}` : ''}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActivityUser(null)}
+                className="p-2 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Quick Stats Grid */}
+            <div className="p-6 border-b border-zinc-200 dark:border-zinc-800 grid grid-cols-2 sm:grid-cols-4 gap-3 bg-zinc-50/30 dark:bg-zinc-900/50">
+              <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-800/60 p-3 text-center">
+                <div className="text-xs text-zinc-500 mb-1">ស្ថានភាព Online</div>
+                {activityUser.isOnline ? (
+                  <span className="inline-flex items-center gap-1.5 text-xs font-black text-emerald-500">
+                    <span className="h-2 w-2 rounded-full bg-emerald-500 animate-ping" />
+                    <span>🟢 Online</span>
+                  </span>
+                ) : (
+                  <div className="text-xs font-semibold text-zinc-400">
+                    <span>⚪ Offline</span>
+                    {activityUser.lastActiveAt && (
+                      <div className="text-[10px] font-normal text-zinc-500">
+                        {timeAgo(activityUser.lastActiveAt)}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-800/60 p-3 text-center">
+                <div className="text-xs text-zinc-500 mb-1">ម៉ោងមើលសរុប</div>
+                <div className="text-sm font-black text-amber-500 font-mono">
+                  ⏱️ {formatWatchTime(activityUser.watchTimeSeconds || 0).shortText}
+                </div>
+                <div className="text-[10px] text-zinc-400 mt-0.5">
+                  {(activityUser.watchTimeSeconds || 0) > 0
+                    ? `${Math.round((activityUser.watchTimeSeconds || 0) / 60)} នាទី`
+                    : '0 នាទី'}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-800/60 p-3 text-center">
+                <div className="text-xs text-zinc-500 mb-1">វីដេអូបានមើល</div>
+                <div className="text-sm font-black text-brand-600 dark:text-brand-400">
+                  🎬 {activityUser.watchedVideosCount || 0}
+                </div>
+                <div className="text-[10px] text-zinc-400 mt-0.5">វីដេអូផ្សេងគ្នា</div>
+              </div>
+
+              <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-800/60 p-3 text-center">
+                <div className="text-xs text-zinc-500 mb-1">ថ្ងៃចូលរួម</div>
+                <div className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                  {new Date(activityUser.createdAt).toLocaleDateString()}
+                </div>
+                <div className="text-[10px] text-zinc-400 mt-0.5">{timeAgo(activityUser.createdAt)}</div>
+              </div>
+            </div>
+
+            {/* Watch History List */}
+            <div className="p-6 overflow-y-auto flex-1">
+              <h4 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 mb-3 flex items-center gap-2">
+                <span>🎬 ប្រវត្តិវីដេអូដែលបានមើល (Watch History)</span>
+              </h4>
+
+              {activityLoading ? (
+                <div className="flex justify-center py-12">
+                  <Spinner className="h-6 w-6" />
+                </div>
+              ) : !activityDetails?.watchHistory || activityDetails.watchHistory.length === 0 ? (
+                <div className="py-12 text-center text-sm text-zinc-400">
+                  ❌ User នេះមិនទាន់បានមើលវីដេអូណាមួយនៅឡើយទេ
+                </div>
+              ) : (
+                <div className="divide-y divide-zinc-100 dark:divide-zinc-800 rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden">
+                  {activityDetails.watchHistory.map((item) => (
+                    <div
+                      key={item.id}
+                      className="p-3 flex items-center justify-between gap-3 hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        {item.video.thumbnailUrl ? (
+                          <img
+                            src={item.video.thumbnailUrl}
+                            alt=""
+                            className="w-16 h-10 rounded-md object-cover bg-zinc-800 shrink-0"
+                          />
+                        ) : (
+                          <div className="w-16 h-10 rounded-md bg-zinc-200 dark:bg-zinc-800 flex items-center justify-center text-xs text-zinc-400 shrink-0">
+                            🎬
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <Link
+                            to={`/watch/${item.video.id}`}
+                            target="_blank"
+                            className="font-medium text-xs sm:text-sm text-zinc-900 dark:text-zinc-100 hover:text-brand-600 dark:hover:text-brand-400 truncate block"
+                          >
+                            {item.video.title}
+                          </Link>
+                          <span className="text-[10px] text-zinc-400">
+                            មើលកាលពី: {timeAgo(item.watchedAt)}
+                          </span>
+                        </div>
+                      </div>
+                      <Link
+                        to={`/watch/${item.video.id}`}
+                        target="_blank"
+                        className="shrink-0 text-xs px-2.5 py-1 rounded bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 font-semibold"
+                      >
+                        Open &rarr;
+                      </Link>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="px-6 py-3 border-t border-zinc-200 dark:border-zinc-800 flex justify-end bg-zinc-50/50 dark:bg-zinc-800/50">
+              <button
+                type="button"
+                onClick={() => setActivityUser(null)}
+                className="px-4 py-1.5 rounded-lg bg-zinc-200 dark:bg-zinc-700 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-300 dark:hover:bg-zinc-600 transition"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <ConfirmDialog
         open={confirm !== null}

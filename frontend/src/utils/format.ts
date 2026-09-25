@@ -127,3 +127,50 @@ export function getVipRemainingTime(vipExpiresAt?: string | null): VipCountdownI
   };
 }
 
+export function formatWatchTime(totalSeconds: number = 0): {
+  shortText: string;
+  hours: number;
+  minutes: number;
+  detailedText: string;
+} {
+  if (!totalSeconds || totalSeconds <= 0) {
+    return {
+      shortText: '0 នាទី',
+      hours: 0,
+      minutes: 0,
+      detailedText: 'មិនទាន់បានមើល (0 នាទី)',
+    };
+  }
+
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+
+  if (hours > 0) {
+    const decHours = (totalSeconds / 3600).toFixed(1);
+    return {
+      shortText: `${decHours} ម៉ោង`,
+      hours,
+      minutes,
+      detailedText: `${hours} ម៉ោង ${minutes} នាទី (${hours}h ${minutes}m)`,
+    };
+  }
+
+  if (minutes > 0) {
+    return {
+      shortText: `${minutes} នាទី`,
+      hours: 0,
+      minutes,
+      detailedText: `${minutes} នាទី (${minutes}m)`,
+    };
+  }
+
+  return {
+    shortText: `${seconds} វិនាទី`,
+    hours: 0,
+    minutes: 0,
+    detailedText: `${seconds} វិនាទី (${seconds}s)`,
+  };
+}
+
+

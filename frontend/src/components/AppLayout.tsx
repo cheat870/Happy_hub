@@ -379,6 +379,16 @@ export function AppLayout(): ReactNode {
     return () => clearInterval(interval);
   }, [user, refreshUser, toast]);
 
+  // Active user online heartbeat (sent every 60s)
+  useEffect(() => {
+    if (!user) return;
+    api.post('/users/heartbeat').catch(() => undefined);
+    const interval = setInterval(() => {
+      api.post('/users/heartbeat').catch(() => undefined);
+    }, 60000);
+    return () => clearInterval(interval);
+  }, [user]);
+
   if (isAuthRoute) {
     return <Outlet />;
   }

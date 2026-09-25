@@ -34,6 +34,7 @@ router.get('/users/:username', user.getProfile);
 router.put('/users/profile', user.updateProfile);
 router.post('/users/:id/follow', user.follow);
 router.delete('/users/:id/follow', user.unfollow);
+router.post('/users/heartbeat', user.heartbeat);
 
 // ---------- Videos ----------
 router.get('/videos', video.listVideos);
@@ -42,6 +43,7 @@ router.get('/videos/mine', dashboard.myVideos);
 router.get('/dashboard/stats', dashboard.myStats);
 router.get('/videos/:id', video.getVideo);
 router.post('/videos/:id/view', video.recordView);
+router.post('/videos/:id/watch-time', video.recordWatchTime);
 router.post('/videos/:id/like', like.likeVideo);
 router.delete('/videos/:id/like', like.unlikeVideo);
 router.post('/videos', uploadLimiter, upload.completeUpload);
@@ -88,6 +90,7 @@ router.post('/telegram/webhook', telegram.handleTelegramWebhook);
 // ---------- Admin ----------
 router.get('/admin/stats', admin.stats);
 router.get('/admin/users', admin.listUsers);
+router.get('/admin/users/:id/activity', admin.getUserActivity);
 router.post('/admin/users/:id/ban', admin.setBanned);
 router.post('/admin/users/:id/vip', admin.toggleUserVip);
 router.delete('/admin/users/:id', admin.deleteUser);

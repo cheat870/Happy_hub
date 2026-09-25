@@ -104,6 +104,16 @@ export interface AdminUser extends SafeUser {
   banned: boolean;
   videoCount: number;
   followersCount: number;
+  lastActiveAt?: string | null;
+  isOnline?: boolean;
+  watchTimeSeconds?: number;
+  watchedVideosCount?: number;
+  recentVideosWatched?: {
+    id: string;
+    title: string;
+    thumbnailUrl: string | null;
+    watchedAt: string;
+  }[];
 }
 
 export interface ReportItem {

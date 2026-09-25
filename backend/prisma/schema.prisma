@@ -61,8 +61,10 @@ model User {
   role         Role      @default(USER)
   isVip        Boolean   @default(false)
   vipExpiresAt DateTime?
-  banned       Boolean   @default(false)
-  createdAt    DateTime  @default(now())
+  banned           Boolean   @default(false)
+  lastActiveAt     DateTime  @default(now())
+  watchTimeSeconds Int       @default(0)
+  createdAt        DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
   videos            Video[]

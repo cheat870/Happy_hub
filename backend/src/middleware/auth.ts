@@ -61,6 +61,14 @@ async function resolveUser(req: Request): Promise<User | null> {
     console.log(`[VIP Expired] User ${user.username} VIP has been auto-expired.`);
   }
 
+  // Update lastActiveAt periodically (at most once every 60 seconds)
+  if (!user.lastActiveAt || Date.now() - new Date(user.lastActiveAt).getTime() > 60_000) {
+    prisma.user.update({
+      where: { id: user.id },
+      data: { lastActiveAt: new Date() },
+    }).catch(() => undefined);
+  }
+
   return user;
 }
 

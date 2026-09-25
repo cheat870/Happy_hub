@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { api } from '../services/api';
 
 interface CustomPlayerProps {
+  videoId?: string;
   src: string;
   poster?: string;
   title?: string;
@@ -25,6 +27,7 @@ function formatTime(seconds: number): string {
 }
 
 export function CustomPlayer({
+  videoId,
   src,
   poster,
   title,
@@ -47,6 +50,15 @@ export function CustomPlayer({
   const [showControls, setShowControls] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isPiPAvailable, setIsPiPAvailable] = useState(false);
+
+  // Periodically report watch time (every 15 seconds) while actively playing
+  useEffect(() => {
+    if (!isPlaying || !videoId) return;
+    const interval = setInterval(() => {
+      api.post(`/videos/${videoId}/watch-time`, { seconds: 15 }).catch(() => undefined);
+    }, 15000);
+    return () => clearInterval(interval);
+  }, [isPlaying, videoId]);
 
   // Double-tap visual ripples
   const [seekRipple, setSeekRipple] = useState<{ side: 'left' | 'right'; id: number } | null>(null);

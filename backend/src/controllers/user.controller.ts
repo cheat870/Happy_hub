@@ -126,3 +126,15 @@ export const unfollow = [
     res.json({ following: false, followersCount });
   }),
 ];
+
+export const heartbeat = [
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    await prisma.user.update({
+      where: { id: req.user!.id },
+      data: { lastActiveAt: new Date() },
+    });
+    res.json({ ok: true, activeAt: new Date() });
+  }),
+];
+

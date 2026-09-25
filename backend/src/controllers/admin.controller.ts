@@ -56,7 +56,18 @@ export const listUsers = [
         orderBy: { createdAt: 'desc' },
         skip,
         take: limit,
-        include: { _count: { select: { videos: true, followers: true } } },
+        include: {
+          _count: { select: { videos: true, followers: true, views: true } },
+          views: {
+            take: 3,
+            orderBy: { createdAt: 'desc' },
+            include: {
+              video: {
+                select: { id: true, title: true, thumbnailUrl: true, duration: true },
+              },
+            },
+          },
+        },
       }),
       prisma.user.count({ where }),
     ]);
@@ -67,8 +78,77 @@ export const listUsers = [
         createdAt: u.createdAt,
         videoCount: u._count.videos,
         followersCount: u._count.followers,
+        watchedVideosCount: u._count.views,
+        watchTimeSeconds: u.watchTimeSeconds ?? 0,
+        lastActiveAt: u.lastActiveAt,
+        isOnline: Boolean(
+          u.lastActiveAt && Date.now() - new Date(u.lastActiveAt).getTime() < 3 * 60 * 1000
+        ),
+        recentVideosWatched: u.views.map((v) => ({
+          id: v.video.id,
+          title: v.video.title,
+          thumbnailUrl: v.video.thumbnailUrl,
+          watchedAt: v.createdAt,
+        })),
       })),
       pagination: { page, limit, total, hasMore: skip + users.length < total },
+    });
+  }),
+];
+
+/** Detailed user watch history and activity log for Admin */
+export const getUserActivity = [
+  ...adminOnly,
+  asyncHandler(async (req: Request, res: Response) => {
+    const userId = String(req.params.id);
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      include: {
+        _count: { select: { videos: true, followers: true, views: true, likes: true, comments: true } },
+        views: {
+          orderBy: { createdAt: 'desc' },
+          take: 30,
+          include: {
+            video: {
+              select: {
+                id: true,
+                title: true,
+                thumbnailUrl: true,
+                duration: true,
+                views: true,
+                user: { select: { username: true, name: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!user) throw new ApiError(404, 'User not found');
+
+    const isOnline = Boolean(
+      user.lastActiveAt && Date.now() - new Date(user.lastActiveAt).getTime() < 3 * 60 * 1000
+    );
+
+    res.json({
+      user: {
+        ...toSafeUser(user, { includeEmail: true }),
+        banned: user.banned,
+        createdAt: user.createdAt,
+        lastActiveAt: user.lastActiveAt,
+        isOnline,
+        watchTimeSeconds: user.watchTimeSeconds,
+        watchedVideosCount: user._count.views,
+        videoCount: user._count.videos,
+        followersCount: user._count.followers,
+        likesCount: user._count.likes,
+        commentsCount: user._count.comments,
+      },
+      watchHistory: user.views.map((v) => ({
+        id: v.id,
+        watchedAt: v.createdAt,
+        video: v.video,
+      })),
     });
   }),
 ];

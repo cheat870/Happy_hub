@@ -390,6 +390,45 @@ export const recordView = [
   }),
 ];
 
+export const recordWatchTime = [
+  optionalAuth,
+  validateBody(z.object({ seconds: z.number().min(1).max(120) })),
+  asyncHandler(async (req: Request, res: Response) => {
+    const videoId = String(req.params.id);
+    const { seconds } = req.body as { seconds: number };
+    const validSecs = Math.min(120, Math.max(1, Math.round(seconds)));
+
+    if (req.user) {
+      // 1. Increment user's total watch time and mark active
+      await prisma.user.update({
+        where: { id: req.user.id },
+        data: {
+          watchTimeSeconds: { increment: validSecs },
+          lastActiveAt: new Date(),
+        },
+      });
+
+      // 2. Ensure VideoView record exists for this user and video
+      try {
+        await prisma.videoView.upsert({
+          where: {
+            videoId_userId: { videoId, userId: req.user.id },
+          },
+          update: {},
+          create: {
+            videoId,
+            userId: req.user.id,
+          },
+        });
+      } catch {
+        // ignore duplicate
+      }
+    }
+
+    res.json({ ok: true, addedSeconds: validSecs });
+  }),
+];
+
 export const reportVideo = [
   requireAuth,
   validateBody(
