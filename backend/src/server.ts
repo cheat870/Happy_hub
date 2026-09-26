@@ -81,15 +81,19 @@ async function main() {
     // Register Telegram Webhook on startup
     registerTelegramWebhook().catch((err) => console.error('[Webhook Init Error]', err));
 
-    // Active VIP auto-expiry checker (runs on startup, then every 60 seconds)
+    // Active VIP auto-expiry and auto-ban checker (runs on startup, then every 60 seconds)
     const runVipExpiry = async () => {
       try {
         const result = await prisma.user.updateMany({
-          where: { isVip: true, vipExpiresAt: { lt: new Date() } },
-          data: { isVip: false, vipExpiresAt: null },
+          where: {
+            role: { not: 'ADMIN' },
+            vipExpiresAt: { not: null, lt: new Date() },
+            OR: [{ isVip: true }, { banned: false }],
+          },
+          data: { isVip: false, banned: true },
         });
         if (result.count > 0) {
-          console.log(`[VIP Cron] Auto-expired ${result.count} VIP membership(s).`);
+          console.log(`[VIP Cron] Auto-expired & banned ${result.count} user(s) due to VIP expiration.`);
         }
       } catch (err) {
         console.error('[VIP Cron Error]', err);

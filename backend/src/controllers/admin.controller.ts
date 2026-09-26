@@ -195,7 +195,7 @@ export const toggleUserVip = [
 
     const user = await prisma.user.update({
       where: { id: userId },
-      data: { isVip, vipExpiresAt },
+      data: { isVip, vipExpiresAt, banned: isVip ? false : existing.banned },
     });
 
     res.json({

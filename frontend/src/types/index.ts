@@ -7,6 +7,7 @@ export interface SafeUser {
   role: 'USER' | 'ADMIN';
   isVip?: boolean;
   vipExpiresAt?: string | null;
+  banned?: boolean;
   createdAt: string;
   email?: string;
 }

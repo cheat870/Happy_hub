@@ -28,6 +28,7 @@ export function toSafeUser(user: UserRow, opts?: { includeEmail?: boolean }) {
     role: user.role,
     isVip: isVipActive,
     vipExpiresAt: user.vipExpiresAt ?? null,
+    banned: Boolean(user.banned),
     createdAt: user.createdAt,
     ...(opts?.includeEmail && user.email !== undefined ? { email: user.email } : {}),
   };

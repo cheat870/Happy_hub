@@ -50,15 +50,44 @@ async function resolveUser(req: Request): Promise<User | null> {
   const payload = verifyToken(token);
   if (!payload) return null;
   let user = await prisma.user.findUnique({ where: { id: payload.sub } });
-  if (!user || user.banned) return null;
+  if (!user) return null;
 
-  // Auto-expire VIP if past expiry date
-  if (user.isVip && user.vipExpiresAt && user.vipExpiresAt < new Date()) {
-    user = await prisma.user.update({
-      where: { id: user.id },
-      data: { isVip: false, vipExpiresAt: null },
-    });
-    console.log(`[VIP Expired] User ${user.username} VIP has been auto-expired.`);
+  // Auto-expire VIP and ban user if past expiry date
+  if (user.role !== 'ADMIN' && user.vipExpiresAt && new Date(user.vipExpiresAt) < new Date()) {
+    if (user.isVip || !user.banned) {
+      user = await prisma.user.update({
+        where: { id: user.id },
+        data: { isVip: false, banned: true },
+      });
+      console.log(`[VIP Expired] User ${user.username} VIP has expired, account auto-banned/locked.`);
+    }
+  }
+
+  // Check banned status
+  if (user.banned) {
+    const isVipExpiredBan = Boolean(
+      user.role !== 'ADMIN' &&
+      user.vipExpiresAt &&
+      new Date(user.vipExpiresAt) < new Date()
+    );
+
+    // If banned by admin (not VIP expiry), block completely
+    if (!isVipExpiredBan) return null;
+
+    // If banned due to VIP expiry, ONLY allow VIP renewal endpoints
+    const url = req.originalUrl || req.url || '';
+    const isAllowedVipRenewalRoute =
+      url.includes('/api/vip/') ||
+      url.includes('/api/auth/me') ||
+      url.includes('/api/auth/logout') ||
+      url.includes('/api/upload/presigned-url');
+
+    if (!isAllowedVipRenewalRoute) {
+      throw new ApiError(
+        403,
+        'គណនីរបស់អ្នកត្រូវបានបិទជាបណ្ដោះអាសន្ន ដោយសារផុតកំណត់ VIP! សូមទិញកញ្ចប់ VIP ដើម្បីបើកគណនីឡើងវិញ (Account Locked: VIP Expired. Please renew VIP to unlock.)'
+      );
+    }
   }
 
   // Update lastActiveAt periodically (at most once every 60 seconds)

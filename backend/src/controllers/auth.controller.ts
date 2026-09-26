@@ -116,7 +116,17 @@ export const login = [
     const hash = user?.passwordHash ?? '$2b$12$invalidinvalidinvalidinvalidinvalidinvalidinvalidinv';
     const ok = await verifyPassword(password, hash);
     if (!user || !ok) throw new ApiError(401, 'Invalid email, username or password');
-    if (user.banned) throw new ApiError(403, 'This account has been banned');
+    if (user.banned) {
+      const isVipExpiredBan = Boolean(
+        user.role !== 'ADMIN' &&
+        user.vipExpiresAt &&
+        new Date(user.vipExpiresAt) < new Date()
+      );
+      if (!isVipExpiredBan) {
+        throw new ApiError(403, 'This account has been banned by administrator');
+      }
+      // If banned due to VIP expiry, permit login so the user can access the VIP renewal screen!
+    }
 
     if (user.role !== 'ADMIN' && (isOwnerAdmin(user.email) || isOwnerAdmin(user.username))) {
       user = await prisma.user.update({ where: { id: user.id }, data: { role: 'ADMIN' } });

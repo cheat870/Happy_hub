@@ -124,6 +124,7 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
             where: { id: order.userId },
             data: {
               isVip: true,
+              banned: false,
               vipExpiresAt: newExpiresAt,
             },
           }),
