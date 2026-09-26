@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { Avatar } from '../components/Avatar';
 import { ConfirmDialog, EmptyState, Spinner } from '../components/ui';
-import { timeAgo, formatCount, formatBytes, formatWatchTime } from '../utils/format';
+import { timeAgo, formatCount, formatBytes, formatWatchTime, getVipRemainingTime } from '../utils/format';
 import type { AdminUser, ReportItem, Video } from '../types';
 
 type Tab = 'users' | 'videos' | 'comments' | 'reports' | 'tags';
@@ -157,9 +157,16 @@ export function AdminPage() {
         ? 'User will gain VIP badges, direct 1080p downloads, and access to VIP exclusive content.'
         : 'User VIP access will be removed.',
       action: async () => {
-        await api.post(`/admin/users/${u.id}/vip`, { isVip, days: isVip ? 365 : undefined });
+        const res = await api.post<{ user: any; isVip: boolean; vipExpiresAt: string | null }>(
+          `/admin/users/${u.id}/vip`,
+          { isVip, days: isVip ? 365 : undefined }
+        );
         setUsers((prev) =>
-          prev.map((user) => (user.id === u.id ? { ...user, isVip } : user))
+          prev.map((user) =>
+            user.id === u.id
+              ? { ...user, isVip: res.data.isVip, vipExpiresAt: res.data.vipExpiresAt }
+              : user
+          )
         );
         toast(isVip ? 'VIP granted successfully! 👑' : 'VIP revoked.', 'success');
       },
@@ -317,7 +324,7 @@ export function AdminPage() {
                 <thead>
                   <tr className="border-b border-zinc-200 text-xs text-zinc-500 uppercase dark:border-zinc-800 dark:text-zinc-400">
                     <th className="px-4 py-3">User</th>
-                    <th className="px-4 py-3">VIP</th>
+                    <th className="px-4 py-3">VIP / ផុតកំណត់</th>
                     <th className="px-4 py-3">Online</th>
                     <th className="px-4 py-3">Watch Time</th>
                     <th className="px-4 py-3">Watched</th>
@@ -347,13 +354,61 @@ export function AdminPage() {
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         {u.role === 'ADMIN' ? (
-                          <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs font-bold text-rose-700 dark:bg-rose-900/50 dark:text-rose-300">
-                            👑 Admin
-                          </span>
+                          <div className="flex flex-col gap-0.5">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-xs font-bold text-rose-700 dark:bg-rose-900/50 dark:text-rose-300 w-fit">
+                              👑 Admin
+                            </span>
+                            <span className="text-[11px] text-zinc-400">
+                              ♾️ អចិន្ត្រៃយ៍ (Lifetime)
+                            </span>
+                          </div>
                         ) : u.isVip ? (
-                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-black text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">
-                            👑 VIP
-                          </span>
+                          (() => {
+                            const vip = getVipRemainingTime(u.vipExpiresAt);
+                            return (
+                              <div className="flex flex-col gap-0.5">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-black text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 w-fit">
+                                    👑 VIP
+                                  </span>
+                                  {vip.isLifetime ? (
+                                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 font-bold">
+                                      Lifetime
+                                    </span>
+                                  ) : (
+                                    <span className="text-xs font-black text-amber-500 dark:text-amber-400">
+                                      {vip.badgeText}
+                                    </span>
+                                  )}
+                                </div>
+                                <span
+                                  className="text-[11px] text-zinc-400 flex items-center gap-1 font-mono"
+                                  title={u.vipExpiresAt ? new Date(u.vipExpiresAt).toLocaleString('en-US') : ''}
+                                >
+                                  {vip.isLifetime ? (
+                                    'គ្មានថ្ងៃផុតកំណត់'
+                                  ) : vip.isExpired ? (
+                                    <span className="text-rose-400 font-medium">⚠️ ផុតកំណត់ហើយ</span>
+                                  ) : (
+                                    <span>
+                                      ផុត: {new Date(u.vipExpiresAt!).toLocaleDateString('km-KH', {
+                                        year: 'numeric',
+                                        month: 'short',
+                                        day: 'numeric',
+                                      })}
+                                    </span>
+                                  )}
+                                </span>
+                              </div>
+                            );
+                          })()
+                        ) : u.vipExpiresAt ? (
+                          <div className="flex flex-col gap-0.5">
+                            <span className="text-xs text-zinc-400">Regular</span>
+                            <span className="text-[10px] text-zinc-500 font-mono">
+                              ផុត: {new Date(u.vipExpiresAt).toLocaleDateString('km-KH', { month: 'short', day: 'numeric', year: 'numeric' })}
+                            </span>
+                          </div>
                         ) : (
                           <span className="text-xs text-zinc-400">Regular</span>
                         )}
@@ -626,12 +681,19 @@ export function AdminPage() {
                     <span>{activityUser.name || activityUser.username}</span>
                     {activityUser.role === 'ADMIN' ? (
                       <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-500 font-bold">
-                        👑 Admin
+                        👑 Admin (Lifetime)
                       </span>
                     ) : activityUser.isVip ? (
-                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-500 font-bold">
-                        👑 VIP
-                      </span>
+                      (() => {
+                        const vip = getVipRemainingTime(activityUser.vipExpiresAt);
+                        return (
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 font-bold flex items-center gap-1">
+                            <span>👑 VIP</span>
+                            <span>•</span>
+                            <span>{vip.detailedText || vip.badgeText}</span>
+                          </span>
+                        );
+                      })()
                     ) : null}
                   </h3>
                   <p className="text-xs text-zinc-500">
@@ -649,7 +711,7 @@ export function AdminPage() {
             </div>
 
             {/* Quick Stats Grid */}
-            <div className="p-6 border-b border-zinc-200 dark:border-zinc-800 grid grid-cols-2 sm:grid-cols-4 gap-3 bg-zinc-50/30 dark:bg-zinc-900/50">
+            <div className="p-6 border-b border-zinc-200 dark:border-zinc-800 grid grid-cols-2 sm:grid-cols-5 gap-3 bg-zinc-50/30 dark:bg-zinc-900/50">
               <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-800/60 p-3 text-center">
                 <div className="text-xs text-zinc-500 mb-1">ស្ថានភាព Online</div>
                 {activityUser.isOnline ? (
@@ -664,6 +726,43 @@ export function AdminPage() {
                       <div className="text-[10px] font-normal text-zinc-500">
                         {timeAgo(activityUser.lastActiveAt)}
                       </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-800/60 p-3 text-center">
+                <div className="text-xs text-zinc-500 mb-1">សុពលភាព VIP</div>
+                {activityUser.role === 'ADMIN' ? (
+                  <div>
+                    <div className="text-xs font-black text-rose-500">👑 Admin</div>
+                    <div className="text-[10px] text-zinc-400 mt-0.5">អចិន្ត្រៃយ៍</div>
+                  </div>
+                ) : activityUser.isVip ? (
+                  (() => {
+                    const vip = getVipRemainingTime(activityUser.vipExpiresAt);
+                    return (
+                      <div>
+                        <div className="text-sm font-black text-amber-500 font-mono">
+                          {vip.isLifetime ? 'មួយជីវិត' : vip.badgeText}
+                        </div>
+                        <div className="text-[10px] text-zinc-400 mt-0.5 truncate" title={activityUser.vipExpiresAt ? new Date(activityUser.vipExpiresAt).toLocaleString() : ''}>
+                          {vip.isLifetime
+                            ? 'គ្មានថ្ងៃផុតកំណត់'
+                            : `ផុត: ${new Date(activityUser.vipExpiresAt!).toLocaleDateString('km-KH', { month: 'short', day: 'numeric', year: 'numeric' })}`}
+                        </div>
+                      </div>
+                    );
+                  })()
+                ) : (
+                  <div>
+                    <div className="text-xs font-semibold text-zinc-400">Regular</div>
+                    {activityUser.vipExpiresAt ? (
+                      <div className="text-[10px] text-rose-400 mt-0.5">
+                        ផុត: {new Date(activityUser.vipExpiresAt).toLocaleDateString()}
+                      </div>
+                    ) : (
+                      <div className="text-[10px] text-zinc-500 mt-0.5">គ្មាន VIP</div>
                     )}
                   </div>
                 )}
