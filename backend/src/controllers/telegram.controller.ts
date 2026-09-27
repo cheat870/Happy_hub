@@ -25,6 +25,8 @@ async function callTelegram(method: string, payload: Record<string, any>): Promi
   }
 }
 
+const processedUpdates = new Set<string>();
+
 /**
  * Handle incoming updates via Telegram Webhook (24/7 on Render)
  */
@@ -34,6 +36,18 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
 
   const update = req.body;
   if (!update) return;
+
+  const dedupeKey = `${update.update_id || ''}_${update.message?.message_id || update.callback_query?.id || ''}`;
+  if (dedupeKey !== '_' && processedUpdates.has(dedupeKey)) {
+    return;
+  }
+  if (dedupeKey !== '_') {
+    processedUpdates.add(dedupeKey);
+    if (processedUpdates.size > 1000) {
+      const first = processedUpdates.values().next().value;
+      if (first) processedUpdates.delete(first);
+    }
+  }
 
   // Handle Callback Query (Inline button click)
   if (update.callback_query) {
@@ -259,7 +273,7 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
 
     if (videoObj && chatId) {
       // Notify Admin processing started
-      await callTelegram('sendMessage', {
+      const progressMsg = await callTelegram('sendMessage', {
         chat_id: chatId,
         text: '⏳ កំពុងទទួល និងដំណើរការវីដេអូទៅកាន់ HappyHub... សូមរង់ចាំបន្តិច!',
       });
@@ -373,18 +387,53 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
 
         const watchUrl = `https://happy-hub-1tzq.onrender.com/watch/${newVideo.id}`;
 
+        // 1. Delete original video message sent by Admin so nobody sees it on Telegram
+        if (msg.message_id) {
+          try {
+            await callTelegram('deleteMessage', {
+              chat_id: chatId,
+              message_id: msg.message_id,
+            });
+          } catch {
+            // ignore
+          }
+        }
+
+        // 2. Delete the temporary "⏳ កំពុងទទួល..." message
+        if (progressMsg?.result?.message_id) {
+          try {
+            await callTelegram('deleteMessage', {
+              chat_id: chatId,
+              message_id: progressMsg.result.message_id,
+            });
+          } catch {
+            // ignore
+          }
+        }
+
         await callTelegram('sendMessage', {
           chat_id: chatId,
           parse_mode: 'Markdown',
           text: `🎉 *វីដេអូត្រូវបានបង្ហោះជោគជ័យទៅកាន់ HappyHub!* 👑\n\n` +
             `🎬 *ចំណងជើង:* ${title}\n` +
             `⏱️ *រយៈពេល:* ${newVideo.duration || 0} វិនាទី\n` +
-            `💎 *ប្រភេទ:* VIP Exclusive 1080p\n\n` +
+            `💎 *ប្រភេទ:* VIP Exclusive 1080p\n` +
+            `🗑️ *សុវត្ថិភាព:* បានលុប File វីដេអូដើមចេញពី Telegram រួចរាល់!\n\n` +
             `📺 *តំណភ្ជាប់ទស្សនា:* [ចុចមើលវីដេអូនៅលើ HappyHub](${watchUrl})\n` +
             `🔗 \`${watchUrl}\``,
         });
       } catch (uploadErr: any) {
         console.error('[Telegram Video Upload Error]', uploadErr);
+        if (progressMsg?.result?.message_id) {
+          try {
+            await callTelegram('deleteMessage', {
+              chat_id: chatId,
+              message_id: progressMsg.result.message_id,
+            });
+          } catch {
+            // ignore
+          }
+        }
         await callTelegram('sendMessage', {
           chat_id: chatId,
           text: `❌ បរាជ័យក្នុងការ Upload វីដេអូ: ${uploadErr.message || 'Unknown error'}`,
