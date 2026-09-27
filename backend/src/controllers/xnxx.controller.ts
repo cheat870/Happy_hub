@@ -5,7 +5,7 @@ const XNXX_USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
 
 interface XnxxVideoRaw {
-  id: string; // eid (e.g. ujlp7e or numeric)
+  id: string; // EID (e.g. ujlp7e)
   numericId?: string;
   title: string;
   duration?: string;
@@ -20,19 +20,27 @@ interface XnxxVideoRaw {
 
 function parseXnxxHtml(html: string, baseUrl: string): XnxxVideoRaw[] {
   const videos: XnxxVideoRaw[] = [];
-  const videoRegex =
-    /<div\s+id="video_([^"]+)"[^>]*data-id="([^"]+)"(?:[^>]*data-eid="([^"]+)")?[\s\S]*?(?=<div\s+id="video_|$)/g;
+  const blockRegex = /<div\s+id="video_([^"]+)"[\s\S]*?(?=<div\s+id="video_|$)/g;
 
   let match;
-  while ((match = videoRegex.exec(html)) !== null) {
+  while ((match = blockRegex.exec(html)) !== null) {
     const block = match[0];
-    const eid = match[3] || match[1];
-    const numericId = match[2];
+    const divId = match[1];
 
-    // Title & link
-    const titleMatch = block.match(/<a\s+href="\/video-([^"]+)"\s+title="([^"]+)"/);
-    const linkPath = titleMatch ? titleMatch[1] : '';
-    const title = titleMatch ? titleMatch[2].trim() : 'Untitled Video';
+    // Canonical ID must be EID (link or data-eid) so embedframe and streams work!
+    const linkMatch = block.match(/<a\s+href="\/video-([^"/]+)(?:\/([^"]*))?"/);
+    const dataEidMatch = block.match(/data-eid="([^"]+)"/);
+    const dataIdMatch = block.match(/data-id="([^"]+)"/);
+
+    const videoId = (linkMatch ? linkMatch[1] : (dataEidMatch ? dataEidMatch[1] : divId)).trim();
+    if (!videoId) continue;
+
+    const slug = linkMatch && linkMatch[2] ? linkMatch[2] : '';
+    const numericId = dataIdMatch ? dataIdMatch[1] : undefined;
+
+    // Title
+    const titleMatch = block.match(/title="([^"]+)"/);
+    const title = titleMatch ? titleMatch[1].trim() : 'Untitled Video';
 
     // Thumbnail
     const thumbMatch = block.match(/data-src="([^"]+)"/) || block.match(/src="([^"]+)"/);
@@ -58,9 +66,6 @@ function parseXnxxHtml(html: string, baseUrl: string): XnxxVideoRaw[] {
       views = viewsMatch[1].replace(/<[^>]+>/g, '').trim();
     }
 
-    const videoId = eid || numericId;
-    if (!videoId) continue;
-
     videos.push({
       id: videoId,
       numericId,
@@ -69,7 +74,7 @@ function parseXnxxHtml(html: string, baseUrl: string): XnxxVideoRaw[] {
       views,
       thumbnailUrl,
       previewVideoUrl,
-      url: linkPath ? `https://www.xnxx.com/video-${linkPath}` : `https://www.xnxx.com/video-${videoId}`,
+      url: slug ? `https://www.xnxx.com/video-${videoId}/${slug}` : `https://www.xnxx.com/video-${videoId}`,
       embedUrl: `https://www.xnxx.com/embedframe/${videoId}`,
       platform: 'xnxx',
     });
@@ -78,34 +83,52 @@ function parseXnxxHtml(html: string, baseUrl: string): XnxxVideoRaw[] {
   return videos;
 }
 
+async function fetchWithFailover(urls: string[]): Promise<{ res: globalThis.Response; text: string } | null> {
+  for (const url of urls) {
+    try {
+      const res = await fetch(url, {
+        headers: {
+          'User-Agent': XNXX_USER_AGENT,
+          Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
+          'Accept-Language': 'en-US,en;q=0.9',
+        },
+        signal: AbortSignal.timeout(15000),
+      });
+      if (res.ok) {
+        const text = await res.text();
+        if (text && text.length > 500) {
+          return { res, text };
+        }
+      }
+    } catch (err: any) {
+      console.warn(`[Upstream Fetch Fail] ${url}:`, err.message || err);
+    }
+  }
+  return null;
+}
+
 export const searchXnxx = asyncHandler(async (req: Request, res: Response) => {
   const q = String(req.query.q ?? '').trim() || 'trending';
   const page = Math.max(1, parseInt(String(req.query.page ?? '1'), 10) || 1);
   const baseUrl = process.env.BACKEND_URL || 'https://happy-hub-1tzq.onrender.com';
 
-  // XNXX search pagination is 0-indexed: /search/{query}/{page - 1}
   const pageIndex = page - 1;
-  const searchUrl = `https://www.xnxx.com/search/${encodeURIComponent(q)}/${pageIndex}`;
+  const targetUrls = [
+    `https://www.xnxx.com/search/${encodeURIComponent(q)}/${pageIndex}`,
+    `https://www.xvideos.com/?k=${encodeURIComponent(q)}&p=${page}`,
+  ];
 
   try {
-    const upstreamRes = await fetch(searchUrl, {
-      headers: {
-        'User-Agent': XNXX_USER_AGENT,
-        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
-        'Accept-Language': 'en-US,en;q=0.9',
-      },
-      signal: AbortSignal.timeout(12000),
-    });
+    const upstream = await fetchWithFailover(targetUrls);
 
-    if (!upstreamRes.ok) {
-      return res.status(upstreamRes.status).json({
-        error: `XNXX upstream responded with status ${upstreamRes.status}`,
+    if (!upstream) {
+      return res.status(502).json({
+        error: 'Unable to reach video upstream servers',
         videos: [],
       });
     }
 
-    const html = await upstreamRes.text();
-    const videos = parseXnxxHtml(html, baseUrl);
+    const videos = parseXnxxHtml(upstream.text, baseUrl);
 
     // Deduplicate by id
     const seen = new Set<string>();
@@ -121,7 +144,7 @@ export const searchXnxx = asyncHandler(async (req: Request, res: Response) => {
       query: q,
       page,
       videos: unique,
-      hasMore: unique.length >= 20,
+      hasMore: unique.length >= 15,
     });
   } catch (err: any) {
     console.error('[XNXX Search Error]', err);
@@ -139,24 +162,21 @@ export const getVideoById = asyncHandler(async (req: Request, res: Response) => 
   }
 
   const baseUrl = process.env.BACKEND_URL || 'https://happy-hub-1tzq.onrender.com';
-  const embedUrl = `https://www.xnxx.com/embedframe/${encodeURIComponent(id)}`;
+  const embedUrls = [
+    `https://www.xnxx.com/embedframe/${encodeURIComponent(id)}`,
+    `https://www.xvideos.com/embedframe/${encodeURIComponent(id)}`,
+  ];
 
   try {
-    const upstreamRes = await fetch(embedUrl, {
-      headers: {
-        'User-Agent': XNXX_USER_AGENT,
-        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-      },
-      signal: AbortSignal.timeout(12000),
-    });
+    const upstream = await fetchWithFailover(embedUrls);
 
-    if (!upstreamRes.ok) {
-      return res.status(upstreamRes.status).json({
-        error: `XNXX embed responded with status ${upstreamRes.status}`,
+    if (!upstream) {
+      return res.status(404).json({
+        error: 'Video not found on upstream server',
       });
     }
 
-    const html = await upstreamRes.text();
+    const html = upstream.text;
 
     const titleMatch =
       html.match(/html5player\.setVideoTitle\('([^']+)'\)/) ||
@@ -237,7 +257,7 @@ export const proxyThumbnail = asyncHandler(async (req: Request, res: Response) =
         'User-Agent': XNXX_USER_AGENT,
         Referer: 'https://www.xnxx.com/',
       },
-      signal: AbortSignal.timeout(10000),
+      signal: AbortSignal.timeout(12000),
     });
 
     if (!upstreamRes.ok) {

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -13,14 +13,18 @@ export function XnxxWatchPage() {
   const [vipModalOpen, setVipModalOpen] = useState(false);
   const [video, setVideo] = useState<XnxxVideo | null>(null);
   const [loading, setLoading] = useState(true);
+  const [playerMode, setPlayerMode] = useState<'clean' | 'embed'>('clean');
+  const [streamError, setStreamError] = useState(false);
   const [related, setRelated] = useState<XnxxVideo[]>([]);
   const [importStatus, setImportStatus] = useState<'idle' | 'importing' | 'success' | 'error'>('idle');
   const [importMsg, setImportMsg] = useState<string>('');
+  const videoRef = useRef<HTMLVideoElement | null>(null);
 
   useEffect(() => {
     if (!id) return;
     let cancelled = false;
     setLoading(true);
+    setStreamError(false);
     setImportStatus('idle');
 
     // Fetch video details by ID
@@ -32,9 +36,14 @@ export function XnxxWatchPage() {
           setVideo(v);
           setLoading(false);
 
-          // Fetch related videos based on first 2 words of title or trending
+          // If no direct MP4 high stream is present, fallback to embed
+          if (!v.videoUrlHigh && !v.hlsUrl) {
+            setPlayerMode('embed');
+          }
+
+          // Fetch related videos based on first word
           const words = (v.title || '').replace(/[^a-zA-Z0-9 ]/g, '').trim().split(/\s+/);
-          const searchTag = words.length > 0 && words[0].length > 2 ? words.slice(0, 2).join(' ') : 'asian';
+          const searchTag = words.length > 0 && words[0].length > 2 ? words[0] : 'asian';
 
           api
             .get('/xnxx/search', { params: { q: searchTag, page: 1 } })
@@ -50,6 +59,8 @@ export function XnxxWatchPage() {
         if (!cancelled) {
           console.error('[XNXX Video Detail Error]', err);
           setLoading(false);
+          // If detail API failed, allow embed fallback
+          setPlayerMode('embed');
         }
       });
 
@@ -64,7 +75,6 @@ export function XnxxWatchPage() {
     setImportMsg('Connecting to Downloader Engine...');
 
     try {
-      // Connect to HappyHub Downloader local backend on port 4000
       const DOWNLOADER_API = 'http://localhost:4000/api';
       const payload = {
         url: video.url || `https://www.xnxx.com/video-${video.id}`,
@@ -105,36 +115,90 @@ export function XnxxWatchPage() {
     );
   }
 
+  const directStreamUrl = video?.videoUrlHigh || video?.videoUrlLow || '';
   const embedUrl = `https://www.xnxx.com/embedframe/${id}`;
   const videoTitle = video?.title || `XNXX Video #${id}`;
 
   return (
     <div className="mx-auto max-w-[1600px] px-4 py-4">
       {/* Back Link */}
-      <div className="mb-4">
+      <div className="mb-4 flex items-center justify-between">
         <Link
           to="/xnxx"
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-600 transition hover:text-rose-500 dark:text-zinc-400"
         >
           ← Back to XNXX Hub
         </Link>
+
+        {/* Player Mode Switcher */}
+        {isVip && (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setPlayerMode('clean');
+                setStreamError(false);
+              }}
+              className={`rounded-lg px-2.5 py-1 text-xs font-bold transition flex items-center gap-1.5 ${
+                playerMode === 'clean' && !streamError
+                  ? 'bg-rose-600 text-white shadow-sm'
+                  : 'bg-zinc-800 text-zinc-400 hover:text-white'
+              }`}
+            >
+              <span>⚡ Clean Stream</span>
+              <span className="text-[10px] opacity-80">(No Ads)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPlayerMode('embed')}
+              className={`rounded-lg px-2.5 py-1 text-xs font-bold transition flex items-center gap-1.5 ${
+                playerMode === 'embed' || streamError
+                  ? 'bg-rose-600 text-white shadow-sm'
+                  : 'bg-zinc-800 text-zinc-400 hover:text-white'
+              }`}
+            >
+              <span>🌐 Embed Player</span>
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Left / Main Player Column */}
         <div className="lg:col-span-2">
-          {/* 16:9 Responsive Embed Player / VIP Lock */}
-          <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-2xl">
+          {/* 16:9 Responsive Player / VIP Lock */}
+          <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-2xl border border-zinc-800">
             {isVip ? (
-              <iframe
-                src={embedUrl}
-                title={videoTitle}
-                className="h-full w-full border-0"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
-                allowFullScreen
-                scrolling="no"
-                loading="lazy"
-              />
+              <>
+                {playerMode === 'clean' && directStreamUrl && !streamError ? (
+                  <video
+                    ref={videoRef}
+                    src={directStreamUrl}
+                    poster={video?.thumbnailUrl}
+                    controls
+                    autoPlay
+                    playsInline
+                    onError={() => {
+                      console.warn('[Direct Stream Failed, falling back to embed]');
+                      setStreamError(true);
+                      setPlayerMode('embed');
+                    }}
+                    className="h-full w-full object-contain bg-black"
+                  />
+                ) : (
+                  <iframe
+                    src={embedUrl}
+                    title={videoTitle}
+                    className="h-full w-full border-0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
+                    allowFullScreen
+                    scrolling="no"
+                    loading="lazy"
+                    sandbox="allow-scripts allow-same-origin allow-presentation allow-forms"
+                    referrerPolicy="no-referrer"
+                  />
+                )}
+              </>
             ) : (
               <div className="relative aspect-video w-full rounded-2xl bg-neutral-950 overflow-hidden border border-rose-500/30 flex items-center justify-center text-center p-6 shadow-2xl">
                 {video?.thumbnailUrl && (
@@ -157,7 +221,7 @@ export function XnxxWatchPage() {
                       វីដេអូនេះសម្រាប់តែសមាជិក VIP ប៉ុណ្ណោះ!
                     </p>
                     <p className="text-xs text-neutral-300 mt-0.5 leading-relaxed">
-                      សូមដំឡើងគណនី VIP ដើម្បីទស្សនាវីដេអូពេញលេញគ្មានដែនកំណត់ ជាមួយ ABA KHQR។
+                      សូមដំឡើងគណនី VIP ដើម្បីទស្សនាវីដេអូពេញលេញគ្មានដែនកំណត់ គ្មានពាណិជ្ជកម្ម ជាមួយ ABA KHQR។
                     </p>
                   </div>
                   <button
