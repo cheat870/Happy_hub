@@ -209,15 +209,6 @@ export function PornhubWatchPage() {
                   {importStatus === 'idle' && <span>📥 1-Click Import to HappyHub</span>}
                   {importStatus === 'error' && <span>🔄 Try Import Again</span>}
                 </button>
-
-                <a
-                  href={`https://www.pornhub.com/view_video.php?viewkey=${id}`}
-                  target="_blank"
-                  rel="noreferrer noopener"
-                  className="rounded-xl border border-zinc-300 px-3.5 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
-                >
-                  Open on Pornhub ↗
-                </a>
               </div>
             </div>
 
