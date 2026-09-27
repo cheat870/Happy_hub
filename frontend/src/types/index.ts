@@ -149,6 +149,22 @@ export interface PornhubVideo {
   platform: 'pornhub';
 }
 
+export interface XnxxVideo {
+  id: string;
+  numericId?: string;
+  title: string;
+  duration?: string;
+  views?: string;
+  thumbnailUrl: string;
+  previewVideoUrl?: string;
+  hlsUrl?: string;
+  videoUrlHigh?: string;
+  videoUrlLow?: string;
+  url: string;
+  embedUrl: string;
+  platform: 'xnxx';
+}
+
 export type VipPlanKey = 'PLAN_15D' | 'PLAN_2M' | 'PLAN_6M' | 'MONTHLY' | 'YEARLY' | 'LIFETIME';
 
 export interface VipOrder {

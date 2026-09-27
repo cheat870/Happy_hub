@@ -20,6 +20,8 @@ import { VideoEditPage } from './pages/VideoEditPage';
 import { WatchPage } from './pages/WatchPage';
 import { PornhubExplorePage } from './pages/PornhubExplorePage';
 import { PornhubWatchPage } from './pages/PornhubWatchPage';
+import { XnxxExplorePage } from './pages/XnxxExplorePage';
+import { XnxxWatchPage } from './pages/XnxxWatchPage';
 import { ShortsPage } from './pages/ShortsPage';
 
 export default function App() {
@@ -32,6 +34,8 @@ export default function App() {
           <Route path="/explore" element={<ExplorePage />} />
           <Route path="/pornhub" element={<PornhubExplorePage />} />
           <Route path="/pornhub/watch/:id" element={<PornhubWatchPage />} />
+          <Route path="/xnxx" element={<XnxxExplorePage />} />
+          <Route path="/xnxx/watch/:id" element={<XnxxWatchPage />} />
           <Route path="/search" element={<SearchPage />} />
           <Route path="/watch/:id" element={<WatchPage />} />
           <Route path="/profile/:username" element={<ProfilePage />} />

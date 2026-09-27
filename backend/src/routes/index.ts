@@ -10,6 +10,7 @@ import * as notification from '../controllers/notification.controller';
 import * as dashboard from '../controllers/dashboard.controller';
 import * as admin from '../controllers/admin.controller';
 import * as pornhub from '../controllers/pornhub.controller';
+import * as xnxx from '../controllers/xnxx.controller';
 import * as vip from '../controllers/vip.controller';
 import * as telegram from '../controllers/telegram.controller';
 import { requireAuth } from '../middleware/auth';
@@ -70,6 +71,12 @@ router.get('/pornhub/search', pornhub.searchPornhub);
 router.get('/pornhub/categories', pornhub.getCategories);
 router.get('/pornhub/videos/:id', pornhub.getVideoById);
 router.get('/pornhub/proxy-thumb', pornhub.proxyThumbnail);
+
+// ---------- XNXX Integration ----------
+router.get('/xnxx/search', xnxx.searchXnxx);
+router.get('/xnxx/categories', xnxx.getCategories);
+router.get('/xnxx/videos/:id', xnxx.getVideoById);
+router.get('/xnxx/proxy-thumb', xnxx.proxyThumbnail);
 
 // ---------- Notifications ----------
 router.get('/notifications', notification.listNotifications);
