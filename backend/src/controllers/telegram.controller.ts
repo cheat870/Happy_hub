@@ -272,6 +272,38 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
         : null);
 
     if (videoObj && chatId) {
+      const safeDelete = async (messageId?: number) => {
+        if (!messageId || !chatId) return;
+        try {
+          await callTelegram('deleteMessage', { chat_id: chatId, message_id: messageId });
+        } catch {
+          // ignore
+        }
+      };
+
+      const MAX_TELEGRAM_DOWNLOAD_BYTES = 20 * 1024 * 1024; // 20 MB Telegram Bot API limit
+      const fileSize = Number(videoObj.file_size || 0);
+
+      // Check if file exceeds Telegram 20MB limit
+      if (fileSize > MAX_TELEGRAM_DOWNLOAD_BYTES) {
+        const mb = (fileSize / (1024 * 1024)).toFixed(1);
+
+        // Delete the original video message immediately so it's not visible
+        await safeDelete(msg.message_id);
+
+        await callTelegram('sendMessage', {
+          chat_id: chatId,
+          parse_mode: 'Markdown',
+          text: `⚠️ *File វីដេអូនេះមានទំហំធំពេក (${mb} MB)*\n\n` +
+            `Telegram Bot API អនុញ្ញាតឱ្យ Bot ទាញយក File បានត្រឹមតែ *20 MB* ចុះក្រោមប៉ុណ្ណោះ។\n\n` +
+            `💡 *ដំណោះស្រាយដើម្បី Upload វីដេអូធំៗ (ដល់ 500MB+):*\n` +
+            `👉 ចូលទៅកាន់ [ទំព័រ Upload លើ HappyHub](https://happy-hub-1tzq.onrender.com/upload)\n` +
+            `Admin អាចជ្រើសរើស File វីដេអូពីទូរស័ព្ទ ឬកុំព្យូទ័រផ្ទាល់ Upload ចូល HappyHub ដោយផ្ទាល់លឿនបំផុត!\n\n` +
+            `🗑️ *សុវត្ថិភាព:* File វីដេអូដើមត្រូវបានលុបចេញពី Telegram រួចរាល់។`,
+        });
+        return;
+      }
+
       // Notify Admin processing started
       const progressMsg = await callTelegram('sendMessage', {
         chat_id: chatId,
@@ -284,7 +316,11 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
         const filePath = fileInfo?.result?.file_path;
 
         if (!filePath) {
-          throw new Error('Could not retrieve video file path from Telegram');
+          const desc = fileInfo?.description || 'Could not retrieve video file path from Telegram';
+          if (desc.toLowerCase().includes('too big')) {
+            throw new Error('FILE_TOO_BIG');
+          }
+          throw new Error(desc);
         }
 
         // Fetch direct download stream
@@ -387,29 +423,11 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
 
         const watchUrl = `https://happy-hub-1tzq.onrender.com/watch/${newVideo.id}`;
 
-        // 1. Delete original video message sent by Admin so nobody sees it on Telegram
-        if (msg.message_id) {
-          try {
-            await callTelegram('deleteMessage', {
-              chat_id: chatId,
-              message_id: msg.message_id,
-            });
-          } catch {
-            // ignore
-          }
-        }
+        // 1. Delete original video message sent by Admin
+        await safeDelete(msg.message_id);
 
-        // 2. Delete the temporary "⏳ កំពុងទទួល..." message
-        if (progressMsg?.result?.message_id) {
-          try {
-            await callTelegram('deleteMessage', {
-              chat_id: chatId,
-              message_id: progressMsg.result.message_id,
-            });
-          } catch {
-            // ignore
-          }
-        }
+        // 2. Delete temporary progress message
+        await safeDelete(progressMsg?.result?.message_id);
 
         await callTelegram('sendMessage', {
           chat_id: chatId,
@@ -424,20 +442,24 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
         });
       } catch (uploadErr: any) {
         console.error('[Telegram Video Upload Error]', uploadErr);
-        if (progressMsg?.result?.message_id) {
-          try {
-            await callTelegram('deleteMessage', {
-              chat_id: chatId,
-              message_id: progressMsg.result.message_id,
-            });
-          } catch {
-            // ignore
-          }
+        // Always delete original video and progress message even on error
+        await safeDelete(msg.message_id);
+        await safeDelete(progressMsg?.result?.message_id);
+
+        if (uploadErr.message === 'FILE_TOO_BIG') {
+          await callTelegram('sendMessage', {
+            chat_id: chatId,
+            parse_mode: 'Markdown',
+            text: `⚠️ *File វីដេអូនេះមានទំហំធំជាង 20 MB*\n\n` +
+              `Telegram Bot API មិនអនុញ្ញាតឱ្យ Bot ទាញយក File ធំជាង 20 MB ឡើយ។\n\n` +
+              `👉 សូមចូលទៅកាន់ [ទំព័រ Upload លើ HappyHub](https://happy-hub-1tzq.onrender.com/upload) ដើម្បី Upload ដោយផ្ទាល់ (គាំទ្ររហូតដល់ 500 MB+)!`,
+          });
+        } else {
+          await callTelegram('sendMessage', {
+            chat_id: chatId,
+            text: `❌ បរាជ័យក្នុងការ Upload វីដេអូ: ${uploadErr.message || 'Unknown error'}\n\n💡 ព័ត៌មានជំនួយ: Admin អាច Upload វីដេអូធំៗដោយផ្ទាល់នៅលើ HappyHub: https://happy-hub-1tzq.onrender.com/upload`,
+          });
         }
-        await callTelegram('sendMessage', {
-          chat_id: chatId,
-          text: `❌ បរាជ័យក្នុងការ Upload វីដេអូ: ${uploadErr.message || 'Unknown error'}`,
-        });
       }
       return;
     }
