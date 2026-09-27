@@ -14,6 +14,10 @@ const COUNTRIES = [
   { id: 'pinay', label: '🇵🇭 Philippines (Pinay)', query: 'pinay' },
   { id: 'korean', label: '🇰🇷 Korea (កូរ៉េ)', query: 'korean' },
   { id: 'chinese', label: '🇨🇳 China (ចិន)', query: 'chinese' },
+  { id: 'laos', label: '🇱🇦 Laos (ឡាវ)', query: 'laos' },
+  { id: 'indonesia', label: '🇮🇩 Indonesia (ឥណ្ឌូនេស៊ី)', query: 'indonesian' },
+  { id: 'taiwan', label: '🇹🇼 Taiwan (តៃវ៉ាន់)', query: 'taiwan' },
+  { id: 'malaysia', label: '🇲🇾 Malaysia (ម៉ាឡេស៊ី)', query: 'malaysian' },
   { id: 'american', label: '🇺🇸 USA (អាមេរិក)', query: 'american' },
   { id: 'russian', label: '🇷🇺 Russia (រុស្ស៊ី)', query: 'russian' },
   { id: 'british', label: '🇬🇧 UK (អង់គ្លេស)', query: 'british' },
@@ -38,6 +42,15 @@ const GENRES = [
   { id: 'blowjob', label: '💋 Blowjob', query: 'blowjob' },
   { id: 'milf', label: '👠 MILF', query: 'milf' },
   { id: 'hentai', label: '🎨 Anime / Hentai', query: 'hentai' },
+  { id: 'lesbian', label: '👭 Lesbian', query: 'lesbian' },
+  { id: 'threesome', label: '👥 Threesome', query: 'threesome' },
+  { id: 'creampie', label: '💦 Creampie', query: 'creampie' },
+  { id: 'anal', label: '🍑 Anal', query: 'anal' },
+  { id: 'young', label: '🌸 18+ Young', query: '18 teen' },
+  { id: 'squirt', label: '🌊 Squirt', query: 'squirt' },
+  { id: 'gangbang', label: '💥 Gangbang', query: 'gangbang' },
+  { id: 'hardcore', label: '⚡ Hardcore', query: 'hardcore' },
+  { id: 'masturbation', label: '✨ Masturbation', query: 'masturbation' },
   { id: 'college', label: '🎓 College', query: 'college' },
   { id: 'romantic', label: '💕 Romantic', query: 'romantic' },
   { id: 'pov', label: '👀 POV', query: 'pov' },
@@ -45,6 +58,8 @@ const GENRES = [
   { id: 'vr', label: '🥽 VR 360', query: 'vr' },
   { id: 'big-ass', label: '🍑 Big Ass', query: 'big ass' },
   { id: 'big-tits', label: '🍈 Big Tits', query: 'big tits' },
+  { id: 'ebony', label: '🍫 Ebony', query: 'ebony' },
+  { id: 'vintage', label: '📼 Vintage Retro', query: 'vintage' },
 ];
 
 const ORDERS = [
@@ -66,12 +81,16 @@ export function PornhubExplorePage() {
   const [inputQ, setInputQ] = useState(qParam === 'trending' ? '' : qParam);
   const [videos, setVideos] = useState<PornhubVideo[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(true);
+  const [loadedPages, setLoadedPages] = useState(pageParam);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setError(null);
+    setLoadedPages(pageParam);
 
     api
       .get('/pornhub/search', {
@@ -84,6 +103,7 @@ export function PornhubExplorePage() {
       .then((res) => {
         if (!cancelled) {
           setVideos(res.data.videos || []);
+          setHasMore(Boolean(res.data.hasMore));
           setLoading(false);
         }
       })
@@ -99,6 +119,37 @@ export function PornhubExplorePage() {
       cancelled = true;
     };
   }, [qParam, pageParam, orderParam]);
+
+  const handleLoadMore = async () => {
+    if (loadingMore || !hasMore) return;
+    setLoadingMore(true);
+    const nextPage = loadedPages + 1;
+    try {
+      const res = await api.get('/pornhub/search', {
+        params: {
+          q: qParam,
+          page: nextPage,
+          ordering: orderParam,
+        },
+      });
+      const newItems: PornhubVideo[] = res.data.videos || [];
+      if (newItems.length === 0) {
+        setHasMore(false);
+      } else {
+        setVideos((prev) => {
+          const seen = new Set(prev.map((v) => v.id));
+          const filtered = newItems.filter((v) => !seen.has(v.id));
+          return [...prev, ...filtered];
+        });
+        setLoadedPages(nextPage);
+        setHasMore(Boolean(res.data.hasMore));
+      }
+    } catch (err) {
+      console.error('[Load More Error]', err);
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   const handleSearchSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -320,25 +371,50 @@ export function PornhubExplorePage() {
         </div>
       )}
 
-      {/* Pagination */}
+      {/* Load More & Pagination */}
       {!loading && !error && videos.length > 0 && (
-        <div className="mt-10 flex items-center justify-center gap-3">
-          <button
-            disabled={pageParam <= 1}
-            onClick={() => handlePageChange(pageParam - 1)}
-            className="rounded-xl border border-zinc-300 px-4 py-2 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
-          >
-            ← Previous
-          </button>
-          <span className="px-3 text-sm font-bold text-zinc-700 dark:text-zinc-300">
-            Page {pageParam}
-          </span>
-          <button
-            onClick={() => handlePageChange(pageParam + 1)}
-            className="rounded-xl border border-zinc-300 px-4 py-2 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
-          >
-            Next →
-          </button>
+        <div className="mt-10 flex flex-col items-center justify-center gap-5">
+          {/* Big Load More Button */}
+          {hasMore && (
+            <button
+              type="button"
+              onClick={handleLoadMore}
+              disabled={loadingMore}
+              className="flex items-center gap-2.5 px-8 py-3.5 rounded-2xl font-black text-sm text-black bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 hover:from-amber-300 hover:to-yellow-400 active:scale-95 transition shadow-xl shadow-amber-500/25 disabled:opacity-50"
+            >
+              {loadingMore ? (
+                <>
+                  <span className="animate-spin text-base">⏳</span>
+                  <span>កំពុងទាញយកវីដេអូបន្ថែម... (Loading more...)</span>
+                </>
+              ) : (
+                <>
+                  <span className="text-base">📥</span>
+                  <span>ផ្ទុកវីដេអូបន្ថែមទៀត (Load More +120 Videos) ⬇️</span>
+                </>
+              )}
+            </button>
+          )}
+
+          {/* Page Jumper Navigation */}
+          <div className="flex items-center justify-center gap-3">
+            <button
+              disabled={pageParam <= 1}
+              onClick={() => handlePageChange(pageParam - 1)}
+              className="rounded-xl border border-zinc-300 px-4 py-2 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+            >
+              ← Previous
+            </button>
+            <span className="px-3 text-sm font-bold text-zinc-700 dark:text-zinc-300">
+              Page {pageParam}
+            </span>
+            <button
+              onClick={() => handlePageChange(pageParam + 1)}
+              className="rounded-xl border border-zinc-300 px-4 py-2 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+            >
+              Next →
+            </button>
+          </div>
         </div>
       )}
 

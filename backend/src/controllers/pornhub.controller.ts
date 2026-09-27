@@ -49,8 +49,9 @@ export const searchPornhub = asyncHandler(async (req: Request, res: Response) =>
   const ordering = String(req.query.ordering ?? 'mostviewed').trim();
   const period = String(req.query.period ?? 'weekly').trim();
 
-  const subPage1 = (page - 1) * 2 + 1;
-  const subPage2 = (page - 1) * 2 + 2;
+  const BATCH_SIZE = 4; // Fetch 4 subpages in parallel = ~120+ unique videos per page
+  const startSubPage = (page - 1) * BATCH_SIZE + 1;
+  const subPages = Array.from({ length: BATCH_SIZE }, (_, i) => startSubPage + i);
 
   const fetchSubPage = async (p: number): Promise<PhVideoRaw[]> => {
     try {
@@ -69,8 +70,8 @@ export const searchPornhub = asyncHandler(async (req: Request, res: Response) =>
   };
 
   try {
-    const [raw1, raw2] = await Promise.all([fetchSubPage(subPage1), fetchSubPage(subPage2)]);
-    const combined = [...raw1, ...raw2];
+    const rawBatches = await Promise.all(subPages.map((p) => fetchSubPage(p)));
+    const combined = rawBatches.flat();
 
     // Deduplicate by video_id
     const seen = new Set<string>();
@@ -83,6 +84,7 @@ export const searchPornhub = asyncHandler(async (req: Request, res: Response) =>
     }
 
     const videos = unique.map(formatPhVideo);
+    const lastBatch = rawBatches[rawBatches.length - 1];
 
     res.json({
       success: true,
@@ -90,7 +92,7 @@ export const searchPornhub = asyncHandler(async (req: Request, res: Response) =>
       page,
       ordering,
       videos,
-      hasMore: raw2.length > 0,
+      hasMore: Boolean(lastBatch && lastBatch.length > 0),
     });
   } catch (err: any) {
     console.error('[Pornhub API Error]', err);
