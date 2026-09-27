@@ -164,6 +164,13 @@ export function ProfilePage() {
                     </Link>
                   )}
                   <Link
+                    to="/library"
+                    className="flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-100 px-3.5 py-2 text-sm font-semibold text-zinc-700 hover:bg-zinc-200 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+                    title="View Favorites & Watch History"
+                  >
+                    <span>📚 Library</span>
+                  </Link>
+                  <Link
                     to="/settings"
                     className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
                   >

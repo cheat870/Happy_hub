@@ -9,6 +9,7 @@ import { ConfirmDialog, EmptyState, Spinner, TagChip } from '../components/ui';
 import { api, errMessage } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { useLibrary } from '../hooks/useLibrary';
 import type { Video } from '../types';
 import { formatBytes, formatCount, timeAgo } from '../utils/format';
 
@@ -17,6 +18,7 @@ export function WatchPage() {
   const navigate = useNavigate();
   const { user, isVip } = useAuth();
   const { toast } = useToast();
+  const { isFavorite, toggleFavorite, addToHistory } = useLibrary();
   const [video, setVideo] = useState<Video | null>(null);
   const [upNext, setUpNext] = useState<Video[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -56,6 +58,20 @@ export function WatchPage() {
     viewRecorded.current = true;
     api.post(`/videos/${id}/view`).catch(() => undefined);
   };
+
+  useEffect(() => {
+    if (video) {
+      addToHistory({
+        id: video.id,
+        title: video.title,
+        thumbnailUrl: video.thumbnailUrl,
+        duration: video.duration ? `${Math.floor(video.duration / 60)}:${String(video.duration % 60).padStart(2, '0')}` : null,
+        platform: 'happyhub',
+        views: video.views,
+        url: `/watch/${video.id}`,
+      });
+    }
+  }, [video, addToHistory]);
 
   const toggleLike = async () => {
     if (!user) return toast('Sign in to like videos', 'info');
@@ -209,6 +225,33 @@ export function WatchPage() {
           )}
 
           <div className="ml-auto flex items-center gap-2">
+            <button
+              onClick={() => {
+                if (!video) return;
+                const added = toggleFavorite({
+                  id: video.id,
+                  title: video.title,
+                  thumbnailUrl: video.thumbnailUrl,
+                  duration: video.duration ? `${Math.floor(video.duration / 60)}:${String(video.duration % 60).padStart(2, '0')}` : null,
+                  platform: 'happyhub',
+                  views: video.views,
+                  url: `/watch/${video.id}`,
+                });
+                toast(added ? '❤️ បានរក្សាទុកក្នុងសំណព្វចិត្ត' : 'បានដកចេញពីសំណព្វចិត្ត', 'info');
+              }}
+              className={`flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-semibold transition ${
+                video && isFavorite(video.id)
+                  ? 'bg-rose-500 text-white shadow-md'
+                  : 'bg-zinc-200 hover:bg-zinc-300 dark:bg-zinc-700 dark:hover:bg-zinc-600'
+              }`}
+              title={video && isFavorite(video.id) ? 'ដកចេញពីសំណព្វចិត្ត' : 'រក្សាទុកក្នុងសំណព្វចិត្ត (Save)'}
+            >
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill={video && isFavorite(video.id) ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2">
+                <path d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+              </svg>
+              <span>{video && isFavorite(video.id) ? 'Saved' : 'Save'}</span>
+            </button>
+
             <button
               onClick={toggleLike}
               className={`flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-semibold transition ${

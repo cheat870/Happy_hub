@@ -2,6 +2,8 @@ import { useState, useEffect, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
+import { useLibrary } from '../hooks/useLibrary';
 import { VipModal } from '../components/VipModal';
 import type { XnxxVideo } from '../types';
 import { XnxxCard } from '../components/XnxxCard';
@@ -9,6 +11,8 @@ import { XnxxCard } from '../components/XnxxCard';
 export function XnxxWatchPage() {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
+  const { toast } = useToast();
+  const { isFavorite, toggleFavorite, addToHistory } = useLibrary();
   const isVip = Boolean(user && (user.role === 'ADMIN' || user.isVip));
   const [vipModalOpen, setVipModalOpen] = useState(false);
   const [video, setVideo] = useState<XnxxVideo | null>(null);
@@ -65,6 +69,20 @@ export function XnxxWatchPage() {
       cancelled = true;
     };
   }, [id]);
+
+  useEffect(() => {
+    if (video) {
+      addToHistory({
+        id: video.id,
+        title: video.title,
+        thumbnailUrl: video.thumbnailUrl,
+        duration: video.duration,
+        platform: 'xnxx',
+        views: video.views,
+        url: `/xnxx/watch/${video.id}`,
+      });
+    }
+  }, [video, addToHistory]);
 
   if (!id) {
     return (
@@ -214,6 +232,36 @@ export function XnxxWatchPage() {
                   {video?.views && <span>👁 {video.views} views</span>}
                   {video?.duration && <span>Duration: {video.duration}</span>}
                 </div>
+              </div>
+
+              <div className="shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!video) return;
+                    const added = toggleFavorite({
+                      id: video.id,
+                      title: video.title,
+                      thumbnailUrl: video.thumbnailUrl,
+                      duration: video.duration,
+                      platform: 'xnxx',
+                      views: video.views,
+                      url: `/xnxx/watch/${video.id}`,
+                    });
+                    toast(added ? '❤️ បានរក្សាទុកក្នុងសំណព្វចិត្ត' : 'បានដកចេញពីសំណព្វចិត្ត', 'info');
+                  }}
+                  className={`flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition shadow-sm ${
+                    video && isFavorite(video.id)
+                      ? 'bg-rose-500 text-white'
+                      : 'bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200'
+                  }`}
+                  title={video && isFavorite(video.id) ? 'ដកចេញពីសំណព្វចិត្ត' : 'រក្សាទុកក្នុងសំណព្វចិត្ត'}
+                >
+                  <svg viewBox="0 0 24 24" className="h-4 w-4" fill={video && isFavorite(video.id) ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2">
+                    <path d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+                  </svg>
+                  <span>{video && isFavorite(video.id) ? 'Saved' : 'Save (រក្សាទុក)'}</span>
+                </button>
               </div>
             </div>
           </div>

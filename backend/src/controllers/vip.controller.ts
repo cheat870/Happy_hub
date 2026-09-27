@@ -13,11 +13,11 @@ import { sendTelegramVipAlert } from '../utils/telegram';
 import { sendVipApprovedEmail } from '../services/email.service';
 
 export const VIP_PLANS: Record<string, { name: string; amount: number; durationDays: number | null }> = {
-  PLAN_15D: { name: 'VIP 15 ថ្ងៃ (15 Days)', amount: 1.0, durationDays: 15 },
+  PLAN_15D: { name: 'VIP 20 ថ្ងៃ (Flash Sale ថែម 5 ថ្ងៃ!)', amount: 1.0, durationDays: 20 },
   PLAN_2M: { name: 'VIP 2 ខែ (2 Months)', amount: 5.0, durationDays: 60 },
   PLAN_6M: { name: 'VIP 6 ខែ (6 Months)', amount: 10.0, durationDays: 180 },
   // Backward compatibility aliases
-  MONTHLY: { name: 'VIP 15 ថ្ងៃ (15 Days)', amount: 1.0, durationDays: 15 },
+  MONTHLY: { name: 'VIP 20 ថ្ងៃ (Flash Sale ថែម 5 ថ្ងៃ!)', amount: 1.0, durationDays: 20 },
   YEARLY: { name: 'VIP 2 ខែ (2 Months)', amount: 5.0, durationDays: 60 },
   LIFETIME: { name: 'VIP 6 ខែ (6 Months)', amount: 10.0, durationDays: 180 },
 };

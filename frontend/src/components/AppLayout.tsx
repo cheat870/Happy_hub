@@ -6,6 +6,7 @@ import { useToast } from '../context/ToastContext';
 import { api } from '../services/api';
 import { Avatar } from './Avatar';
 import { VipModal } from './VipModal';
+import { FlashSaleBanner } from './FlashSaleBanner';
 import { isOwnerSocheat } from './ProtectedRoute';
 import { getVipRemainingTime } from '../utils/format';
 
@@ -29,20 +30,77 @@ function useUnreadCount(enabled: boolean) {
   return unread;
 }
 
+const TRENDING_TAGS = [
+  { label: '🇰🇭 Khmer', q: 'khmer' },
+  { label: '🇯🇵 JAV HD', q: 'jav' },
+  { label: '🇹🇭 Thai', q: 'thai' },
+  { label: '🎥 Amateur', q: 'amateur' },
+  { label: '🌸 Asian', q: 'asian' },
+  { label: '🎭 Cosplay', q: 'cosplay' },
+  { label: '⚡ 1080p', q: '1080p' },
+  { label: '👠 MILF', q: 'milf' },
+];
+
 function SearchBar() {
   const [q, setQ] = useState('');
+  const [open, setOpen] = useState(false);
+  const [history, setHistory] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem('hh_recent_searches');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
   const navigate = useNavigate();
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
+
+  const doSearch = (keyword: string) => {
+    const trimmed = keyword.trim();
+    if (!trimmed) return;
+    try {
+      const updated = [trimmed, ...history.filter((item) => item.toLowerCase() !== trimmed.toLowerCase())].slice(0, 8);
+      localStorage.setItem('hh_recent_searches', JSON.stringify(updated));
+      setHistory(updated);
+    } catch {
+      // ignore
+    }
+    setOpen(false);
+    navigate(`/search?q=${encodeURIComponent(trimmed)}`);
+  };
+
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const query = q.trim();
-    if (query) navigate(`/search?q=${encodeURIComponent(query)}`);
+    doSearch(q);
   };
+
+  const clearHistory = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    try {
+      localStorage.removeItem('hh_recent_searches');
+      setHistory([]);
+    } catch {
+      // ignore
+    }
+  };
+
   return (
-    <form onSubmit={submit} className="hidden flex-1 items-center justify-center sm:flex">
-      <div className="flex w-full max-w-xl">
+    <div ref={containerRef} className="relative hidden flex-1 items-center justify-center sm:flex">
+      <form onSubmit={submit} className="flex w-full max-w-xl">
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
+          onFocus={() => setOpen(true)}
           placeholder="Search videos, creators, tags…"
           className="w-full rounded-l-full border border-zinc-300 bg-transparent px-4 py-2 text-sm outline-none focus:border-brand-500 dark:border-zinc-700"
         />
@@ -56,8 +114,74 @@ function SearchBar() {
             <path d="M20 20l-3.5-3.5" />
           </svg>
         </button>
-      </div>
-    </form>
+      </form>
+
+      {/* Auto-Suggestion & Trending Tags Dropdown */}
+      {open && (
+        <div className="absolute top-full left-1/2 -translate-x-1/2 z-50 mt-1.5 w-full max-w-xl rounded-2xl border border-zinc-200 bg-white p-3.5 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 animate-in fade-in duration-150">
+          {/* Trending Searches */}
+          <div>
+            <div className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-amber-600 dark:text-amber-400">
+              <span>⚡</span>
+              <span>ពាក្យគន្លឹះពេញនិយម (Trending Searches)</span>
+            </div>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {TRENDING_TAGS.map((tag) => (
+                <button
+                  key={tag.q}
+                  type="button"
+                  onClick={() => {
+                    setQ(tag.q);
+                    doSearch(tag.q);
+                  }}
+                  className="rounded-lg bg-zinc-100 px-2.5 py-1 text-xs font-semibold text-zinc-700 hover:bg-amber-100 hover:text-amber-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-amber-950/60 dark:hover:text-amber-300 transition active:scale-95"
+                >
+                  {tag.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Recent Searches */}
+          {history.length > 0 && (
+            <div className="mt-4 border-t border-zinc-100 pt-3 dark:border-zinc-800/80">
+              <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400 mb-2">
+                <span className="font-semibold flex items-center gap-1">
+                  <span>🕒</span>
+                  <span>ការស្វែងរកថ្មីៗ (Recent Searches)</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={clearHistory}
+                  className="text-[11px] font-medium text-red-500 hover:underline"
+                >
+                  សម្អាត (Clear)
+                </button>
+              </div>
+              <div className="space-y-1">
+                {history.map((item) => (
+                  <button
+                    key={item}
+                    type="button"
+                    onClick={() => {
+                      setQ(item);
+                      doSearch(item);
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800 text-left transition"
+                  >
+                    <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 text-zinc-400" fill="none" stroke="currentColor" strokeWidth="2">
+                      <circle cx="12" cy="12" r="10" />
+                      <polyline points="12 6 12 12 16 14" />
+                    </svg>
+                    <span className="truncate">{item}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -192,6 +316,7 @@ function UserMenu({ onOpenVipModal }: { onOpenVipModal: () => void }) {
 
           {[
             { to: `/profile/${user.username}`, label: 'Your channel' },
+            { to: '/library', label: '📚 Library (Favorites & History)' },
             ...(isOwnerSocheat(user) ? [{ to: '/dashboard', label: 'Dashboard' }] : []),
             { to: '/settings', label: 'Settings' },
             ...(user.role === 'ADMIN' ? [{ to: '/admin', label: '👑 Admin panel' }] : []),
@@ -236,6 +361,7 @@ const NAV_ITEMS = [
   { to: '/', label: 'Home', icon: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1v-9.5z' },
   { to: '/shorts', label: 'Shorts', badge: 'NEW', icon: 'M13 10V3L4 14h7v7l9-11h-7z' },
   { to: '/explore', label: 'Explore', icon: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm5 10H7v-2l2-2V9l4-3 4 3v4l2 2v2z' },
+  { to: '/library', label: 'Library', icon: 'M5 5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-3.5L5 21V5z' },
   { to: '/pornhub', label: 'Pornhub', badge: '👑 VIP', icon: 'M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z' },
   { to: '/xnxx', label: 'XNXX', badge: '👑 VIP', icon: 'M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z M21 12a9 9 0 11-18 0 9 9 0 0118 0z' },
   { to: '/upload', label: 'Upload', icon: 'M12 5v10m0-10 4 4m-4-4-4 4M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2' },
@@ -405,6 +531,7 @@ export function AppLayout(): ReactNode {
 
   return (
     <div className="min-h-screen bg-pink-50 dark:bg-pink-950">
+      <FlashSaleBanner onOpenVipModal={() => setVipModalOpen(true)} />
       <header className="sticky top-0 z-40 border-b border-pink-200 bg-pink-50/95 backdrop-blur dark:border-pink-900 dark:bg-pink-950/95">
         <div className="mx-auto flex h-14 max-w-[1600px] items-center gap-3 px-4">
           <Link to="/" className="flex shrink-0 items-center gap-2">

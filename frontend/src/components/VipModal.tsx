@@ -24,13 +24,14 @@ const PLANS: {
 }[] = [
   {
     key: 'PLAN_15D',
-    title: '15 ថ្ងៃ (15 Days)',
+    title: '15 ថ្ងៃ + ថែម 5 ថ្ងៃ (20 ថ្ងៃ!)',
     price: '$1.00',
-    period: '/ 15 ថ្ងៃ',
+    period: '/ 20 ថ្ងៃ (Flash Sale ⚡)',
+    badge: '⚡ FLASH SALE (+5 ថ្ងៃ)',
     qrThumb: '/aba_card_1usd.png',
     qrStandee: '/aba_khqr_1usd.png',
     downloadName: 'ABA_KHQR_1USD_SopheapSocheat.png',
-    desc: 'ទស្សនាវីដេអូគ្រប់កម្រិត និងទាញយក MP4 បានដោយសេរីរយៈពេល 15 ថ្ងៃពេញ។',
+    desc: 'ប្រូម៉ូសិនពិសេស៖ ចំណាយត្រឹមតែ $1 ទទួលបាន VIP ២០ ថ្ងៃពេញ (ថែម ៥ ថ្ងៃឥតគិតថ្លៃ)!',
   },
   {
     key: 'PLAN_2M',

@@ -1,5 +1,9 @@
 import type { Request, Response } from 'express';
+import crypto from 'crypto';
+import { PutObjectCommand } from '@aws-sdk/client-s3';
 import { prisma } from '../config/prisma';
+import { getR2Client, publicUrlFor, r2Bucket } from '../config/r2';
+import { isR2Configured } from '../config/env';
 import { VIP_PLANS } from './vip.controller';
 import { sendVipApprovedEmail } from '../services/email.service';
 
@@ -7,7 +11,7 @@ const BOT_TOKEN = process.env.BOT_TOKEN || '8858324543:AAGlSpjfb_WP1FXCFjACY42Aa
 const ADMIN_ID = process.env.ADMIN_USER_ID || '1667275809';
 
 /** Helper to call Telegram Bot API safely */
-async function callTelegram(method: string, payload: Record<string, any>) {
+async function callTelegram(method: string, payload: Record<string, any>): Promise<any> {
   try {
     const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/${method}`, {
       method: 'POST',
@@ -219,6 +223,187 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
         callback_query_id: cb.id,
         text: `❌ Error: ${err.message || 'Server error'}`,
         show_alert: true,
+      });
+    }
+  }
+
+  // Handle Incoming Telegram Message (Video upload / Admin commands)
+  if (update.message) {
+    const msg = update.message;
+    const fromId = String(msg.from?.id || '');
+    const fromUsername = (msg.from?.username || '').toLowerCase();
+    const chatId = msg.chat?.id;
+
+    // Verify Admin authorization
+    const isAuthorizedAdmin =
+      fromId === String(ADMIN_ID) ||
+      fromUsername === 'cheat182006' ||
+      fromUsername === 'sopheapsocheat4';
+
+    if (!isAuthorizedAdmin) {
+      if (chatId) {
+        await callTelegram('sendMessage', {
+          chat_id: chatId,
+          text: `⛔ សួស្តី! Bot នេះដំណើរការសម្រាប់តែ Admin នៃ HappyHub ប៉ុណ្ណោះ។ (Your Telegram ID: ${fromId})`,
+        });
+      }
+      return;
+    }
+
+    // Check for Video or Video Document
+    const videoObj =
+      msg.video ||
+      (msg.document && (msg.document.mime_type?.startsWith('video/') || msg.document.file_name?.match(/\.(mp4|mov|mkv|webm|avi)$/i))
+        ? msg.document
+        : null);
+
+    if (videoObj && chatId) {
+      // Notify Admin processing started
+      await callTelegram('sendMessage', {
+        chat_id: chatId,
+        text: '⏳ កំពុងទទួល និងដំណើរការវីដេអូទៅកាន់ HappyHub... សូមរង់ចាំបន្តិច!',
+      });
+
+      try {
+        const fileId = videoObj.file_id;
+        const fileInfo = await callTelegram('getFile', { file_id: fileId });
+        const filePath = fileInfo?.result?.file_path;
+
+        if (!filePath) {
+          throw new Error('Could not retrieve video file path from Telegram');
+        }
+
+        // Fetch direct download stream
+        const downloadUrl = `https://api.telegram.org/file/bot${BOT_TOKEN}/${filePath}`;
+        const fileRes = await fetch(downloadUrl);
+        if (!fileRes.ok) {
+          throw new Error(`Failed to download video from Telegram: ${fileRes.statusText}`);
+        }
+        const buffer = Buffer.from(await fileRes.arrayBuffer());
+
+        // Locate Admin User in DB
+        let adminUser = await prisma.user.findFirst({
+          where: { role: 'ADMIN' },
+          orderBy: { createdAt: 'asc' },
+        });
+        if (!adminUser) {
+          adminUser = await prisma.user.findFirst({
+            where: { username: { in: ['cheat182006', 'socheat', 'admin'] } },
+          });
+        }
+        if (!adminUser) {
+          throw new Error('No Admin account found in HappyHub database');
+        }
+
+        const safeName = (videoObj.file_name || 'video.mp4').replace(/[^a-zA-Z0-9._-]+/g, '_');
+        const storageKey = `videos/${adminUser.id}/${crypto.randomUUID()}-${safeName}`;
+        let videoUrl = downloadUrl;
+
+        // If R2 is configured, persist to Cloudflare R2
+        if (isR2Configured()) {
+          const r2 = getR2Client();
+          await r2.send(
+            new PutObjectCommand({
+              Bucket: r2Bucket(),
+              Key: storageKey,
+              Body: buffer,
+              ContentType: videoObj.mime_type || 'video/mp4',
+            })
+          );
+          videoUrl = publicUrlFor(storageKey);
+        }
+
+        // Handle optional thumbnail
+        let thumbnailUrl: string | null = null;
+        if (videoObj.thumb?.file_id && isR2Configured()) {
+          try {
+            const thumbInfo = await callTelegram('getFile', { file_id: videoObj.thumb.file_id });
+            const thumbPath = thumbInfo?.result?.file_path;
+            if (thumbPath) {
+              const thumbRes = await fetch(`https://api.telegram.org/file/bot${BOT_TOKEN}/${thumbPath}`);
+              if (thumbRes.ok) {
+                const thumbBuf = Buffer.from(await thumbRes.arrayBuffer());
+                const thumbKey = `thumbnails/${adminUser.id}/${crypto.randomUUID()}-thumb.jpg`;
+                await getR2Client().send(
+                  new PutObjectCommand({
+                    Bucket: r2Bucket(),
+                    Key: thumbKey,
+                    Body: thumbBuf,
+                    ContentType: 'image/jpeg',
+                  })
+                );
+                thumbnailUrl = publicUrlFor(thumbKey);
+              }
+            }
+          } catch (tErr) {
+            console.warn('[Telegram Thumb Upload Error]', tErr);
+          }
+        }
+
+        // Parse Caption: title, tags, description
+        const rawCaption = (msg.caption || '').trim();
+        let title = rawCaption.split('\n')[0]?.trim();
+        if (!title) {
+          title = videoObj.file_name?.replace(/\.[^/.]+$/, '').replace(/_+/g, ' ') || `HappyHub Video ${new Date().toLocaleDateString('km-KH')}`;
+        }
+        if (title.length > 100) title = title.substring(0, 97) + '...';
+
+        const tags: string[] = [];
+        const tagMatches = rawCaption.match(/#(\w+)/g);
+        if (tagMatches) {
+          tags.push(...tagMatches.map((t: string) => t.replace('#', '').toLowerCase()).slice(0, 10));
+        }
+
+        const newVideo = await prisma.video.create({
+          data: {
+            userId: adminUser.id,
+            title,
+            description: rawCaption || 'Uploaded directly via Telegram Bot @HappyHubBot',
+            videoUrl,
+            thumbnailUrl,
+            storageKey,
+            duration: videoObj.duration || null,
+            fileSize: videoObj.file_size ? BigInt(videoObj.file_size) : null,
+            tags,
+            visibility: 'PUBLIC',
+            status: 'READY',
+            isVipOnly: true,
+          },
+        });
+
+        const watchUrl = `https://happy-hub-1tzq.onrender.com/watch/${newVideo.id}`;
+
+        await callTelegram('sendMessage', {
+          chat_id: chatId,
+          parse_mode: 'Markdown',
+          text: `🎉 *វីដេអូត្រូវបានបង្ហោះជោគជ័យទៅកាន់ HappyHub!* 👑\n\n` +
+            `🎬 *ចំណងជើង:* ${title}\n` +
+            `⏱️ *រយៈពេល:* ${newVideo.duration || 0} វិនាទី\n` +
+            `💎 *ប្រភេទ:* VIP Exclusive 1080p\n\n` +
+            `📺 *តំណភ្ជាប់ទស្សនា:* [ចុចមើលវីដេអូនៅលើ HappyHub](${watchUrl})\n` +
+            `🔗 \`${watchUrl}\``,
+        });
+      } catch (uploadErr: any) {
+        console.error('[Telegram Video Upload Error]', uploadErr);
+        await callTelegram('sendMessage', {
+          chat_id: chatId,
+          text: `❌ បរាជ័យក្នុងការ Upload វីដេអូ: ${uploadErr.message || 'Unknown error'}`,
+        });
+      }
+      return;
+    }
+
+    // Text message response (Commands like /start, /help, status)
+    if (msg.text && chatId) {
+      await callTelegram('sendMessage', {
+        chat_id: chatId,
+        parse_mode: 'Markdown',
+        text: `👑 *សួស្តី Admin ${msg.from?.first_name || ''}!* (@${msg.from?.username || 'Admin'})\n\n` +
+          `🤖 *របៀប Upload វីដេអូទៅ HappyHub:*\n` +
+          `• ផ្ញើ File វីដេអូ (.mp4, .mov) មកកាន់ Bot នេះដោយផ្ទាល់\n` +
+          `• អ្នកអាចសរសេរ Caption ភ្ជាប់ដើម្បីដាក់ចំណងជើង និង Tag (ឧទាហរណ៍៖ \`វីដេអូថ្មី #khmer #hd\`)\n` +
+          `• Bot នឹងធ្វើការ Auto-Upload និងផ្ញើតំណភ្ជាប់ Watch Page ត្រឡប់មកវិញភ្លាមៗ!\n\n` +
+          `⚡ *ប្រព័ន្ធដំណើរការ 24/7 នៅលើ Render Cloud*`,
       });
     }
   }

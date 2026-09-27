@@ -23,6 +23,7 @@ import { PornhubWatchPage } from './pages/PornhubWatchPage';
 import { XnxxExplorePage } from './pages/XnxxExplorePage';
 import { XnxxWatchPage } from './pages/XnxxWatchPage';
 import { ShortsPage } from './pages/ShortsPage';
+import { LibraryPage } from './pages/LibraryPage';
 
 export default function App() {
   return (
@@ -32,6 +33,7 @@ export default function App() {
           <Route index element={<HomePage />} />
           <Route path="/shorts" element={<ShortsPage />} />
           <Route path="/explore" element={<ExplorePage />} />
+          <Route path="/library" element={<LibraryPage />} />
           <Route path="/pornhub" element={<PornhubExplorePage />} />
           <Route path="/pornhub/watch/:id" element={<PornhubWatchPage />} />
           <Route path="/xnxx" element={<XnxxExplorePage />} />

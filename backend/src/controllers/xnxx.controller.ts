@@ -266,7 +266,7 @@ export const proxyThumbnail = asyncHandler(async (req: Request, res: Response) =
 
     const contentType = upstreamRes.headers.get('content-type') || 'image/jpeg';
     res.setHeader('Content-Type', contentType);
-    res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=604800, immutable');
+    res.setHeader('Cache-Control', 'public, max-age=604800, s-maxage=2592000, stale-while-revalidate=86400, immutable');
 
     const buffer = Buffer.from(await upstreamRes.arrayBuffer());
     return res.send(buffer);
