@@ -345,6 +345,45 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
           throw new Error('No Admin account found in HappyHub database');
         }
 
+        // Parse Caption: title, tags, description
+        const rawCaption = (msg.caption || '').trim();
+        let title = rawCaption.split('\n')[0]?.trim();
+        if (!title) {
+          title = videoObj.file_name?.replace(/\.[^/.]+$/, '').replace(/_+/g, ' ') || `HappyHub Video ${new Date().toLocaleDateString('km-KH')}`;
+        }
+        if (title.length > 100) title = title.substring(0, 97) + '...';
+
+        // Anti-Duplicate Check: Prevent uploading the exact same video twice
+        if (videoObj.file_size && videoObj.duration) {
+          const existingVideo = await prisma.video.findFirst({
+            where: {
+              userId: adminUser.id,
+              fileSize: BigInt(videoObj.file_size),
+              duration: videoObj.duration,
+            },
+          });
+
+          if (existingVideo) {
+            await safeDelete(msg.message_id);
+            await safeDelete(progressMsg?.result?.message_id);
+
+            const existingWatchUrl = `https://happy-hub-1tzq.onrender.com/watch/${existingVideo.id}`;
+
+            await callTelegram('sendMessage', {
+              chat_id: chatId,
+              parse_mode: 'Markdown',
+              text: `⚠️ *វីដេអូនេះធ្លាប់បាន Upload រួចហើយនៅលើ HappyHub!* 👑\n\n` +
+                `🎬 *ចំណងជើង:* ${existingVideo.title}\n` +
+                `⏱️ *រយៈពេល:* ${existingVideo.duration || 0} វិនាទី\n` +
+                `ℹ️ ប្រព័ន្ធមិនអនុញ្ញាតឱ្យ Upload វីដេអូដដែលៗស្ទួនគ្នា ២ ដងឡើយ។\n\n` +
+                `📺 *តំណភ្ជាប់ទស្សនាដែលមានស្រាប់:* [ចុចមើលវីដេអូនៅលើ HappyHub](${existingWatchUrl})\n` +
+                `🔗 \`${existingWatchUrl}\`\n\n` +
+                `🗑️ *សុវត្ថិភាព:* File វីដេអូត្រូវបានលុបចេញពី Telegram រួចរាល់។`,
+            });
+            return;
+          }
+        }
+
         const safeName = (videoObj.file_name || 'video.mp4').replace(/[^a-zA-Z0-9._-]+/g, '_');
         const storageKey = `videos/${adminUser.id}/${crypto.randomUUID()}-${safeName}`;
         let videoUrl = downloadUrl;
@@ -389,14 +428,6 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
             console.warn('[Telegram Thumb Upload Error]', tErr);
           }
         }
-
-        // Parse Caption: title, tags, description
-        const rawCaption = (msg.caption || '').trim();
-        let title = rawCaption.split('\n')[0]?.trim();
-        if (!title) {
-          title = videoObj.file_name?.replace(/\.[^/.]+$/, '').replace(/_+/g, ' ') || `HappyHub Video ${new Date().toLocaleDateString('km-KH')}`;
-        }
-        if (title.length > 100) title = title.substring(0, 97) + '...';
 
         const tags: string[] = [];
         const tagMatches = rawCaption.match(/#(\w+)/g);
