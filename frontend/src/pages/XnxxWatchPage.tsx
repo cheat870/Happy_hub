@@ -16,8 +16,6 @@ export function XnxxWatchPage() {
   const [playerMode, setPlayerMode] = useState<'clean' | 'embed'>('clean');
   const [streamError, setStreamError] = useState(false);
   const [related, setRelated] = useState<XnxxVideo[]>([]);
-  const [importStatus, setImportStatus] = useState<'idle' | 'importing' | 'success' | 'error'>('idle');
-  const [importMsg, setImportMsg] = useState<string>('');
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
   useEffect(() => {
@@ -25,7 +23,6 @@ export function XnxxWatchPage() {
     let cancelled = false;
     setLoading(true);
     setStreamError(false);
-    setImportStatus('idle');
 
     // Fetch video details by ID
     api
@@ -68,41 +65,6 @@ export function XnxxWatchPage() {
       cancelled = true;
     };
   }, [id]);
-
-  const handle1ClickImport = async () => {
-    if (!video) return;
-    setImportStatus('importing');
-    setImportMsg('Connecting to Downloader Engine...');
-
-    try {
-      const DOWNLOADER_API = 'http://localhost:4000/api';
-      const payload = {
-        url: video.url || `https://www.xnxx.com/video-${video.id}`,
-        title: video.title,
-        description: `Imported from XNXX: ${video.title}`,
-        tags: ['xnxx', 'vip', 'viral'],
-      };
-
-      const res = await fetch(`${DOWNLOADER_API}/process`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || 'Downloader error');
-      }
-
-      const data = await res.json();
-      setImportStatus('success');
-      setImportMsg(data.watchUrl ? `Successfully imported! Watch on HappyHub` : 'Import complete!');
-    } catch (err: any) {
-      console.warn('[1-Click Import Error]', err);
-      setImportStatus('error');
-      setImportMsg('Downloader service is not open locally (port 4000). You can send this link to your Telegram Bot (@HappyHubBot) to auto-post it!');
-    }
-  };
 
   if (!id) {
     return (
@@ -253,42 +215,7 @@ export function XnxxWatchPage() {
                   {video?.duration && <span>Duration: {video.duration}</span>}
                 </div>
               </div>
-
-              {/* Action Buttons */}
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  onClick={handle1ClickImport}
-                  disabled={importStatus === 'importing'}
-                  className={`flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition shadow-sm ${
-                    importStatus === 'success'
-                      ? 'bg-emerald-600 text-white'
-                      : importStatus === 'error'
-                      ? 'bg-zinc-800 text-zinc-300 hover:bg-zinc-700'
-                      : 'bg-gradient-to-r from-rose-600 to-red-600 text-white hover:opacity-90'
-                  }`}
-                >
-                  {importStatus === 'importing' && <span>⏳ Importing...</span>}
-                  {importStatus === 'success' && <span>✅ Imported to HappyHub!</span>}
-                  {importStatus === 'idle' && <span>📥 1-Click Import to HappyHub</span>}
-                  {importStatus === 'error' && <span>🔄 Try Import Again</span>}
-                </button>
-              </div>
             </div>
-
-            {/* Import Feedback Message */}
-            {importMsg && (
-              <div
-                className={`mt-3 rounded-xl p-3 text-xs font-medium ${
-                  importStatus === 'success'
-                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                    : importStatus === 'error'
-                    ? 'bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200'
-                    : 'bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200'
-                }`}
-              >
-                {importMsg}
-              </div>
-            )}
           </div>
         </div>
 
