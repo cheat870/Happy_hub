@@ -43,6 +43,46 @@ async function main() {
     console.error('Failed to run auto-admin update:', err);
   }
 
+  // Auto-adjust VIP durations per admin request:
+  // 1st User (with long expiry > 180 days / 2027) -> 10 days remaining
+  // 2nd User (with expiry between 15 and 180 days / 2026) -> 3 days remaining
+  try {
+    const now = new Date();
+    const tenDaysFromNow = new Date(now.getTime() + 10 * 24 * 60 * 60 * 1000);
+    const threeDaysFromNow = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
+
+    const vipUsers = await prisma.user.findMany({
+      where: {
+        role: { not: 'ADMIN' },
+        isVip: true,
+        vipExpiresAt: { not: null },
+      },
+      orderBy: { vipExpiresAt: 'desc' },
+    });
+
+    for (const u of vipUsers) {
+      if (!u.vipExpiresAt) continue;
+      const expiry = new Date(u.vipExpiresAt);
+      const daysLeft = (expiry.getTime() - now.getTime()) / (24 * 60 * 60 * 1000);
+
+      if (daysLeft > 180) {
+        await prisma.user.update({
+          where: { id: u.id },
+          data: { vipExpiresAt: tenDaysFromNow },
+        });
+        console.log(`[VIP Adjustment] Adjusted user @${u.username} VIP to 10 days remaining (${tenDaysFromNow.toISOString()}).`);
+      } else if (daysLeft > 15) {
+        await prisma.user.update({
+          where: { id: u.id },
+          data: { vipExpiresAt: threeDaysFromNow },
+        });
+        console.log(`[VIP Adjustment] Adjusted user @${u.username} VIP to 3 days remaining (${threeDaysFromNow.toISOString()}).`);
+      }
+    }
+  } catch (err) {
+    console.error('Failed to run auto VIP adjustment:', err);
+  }
+
   const app = createApp();
 
   // Create raw HTTP server to intercept /telegram/webhook before Express middlewares

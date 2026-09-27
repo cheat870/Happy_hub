@@ -169,9 +169,15 @@ export const setBanned = [
 
 export const toggleUserVip = [
   ...adminOnly,
-  validateBody(z.object({ isVip: z.boolean(), days: z.number().int().positive().optional() })),
+  validateBody(
+    z.object({
+      isVip: z.boolean(),
+      days: z.number().int().positive().optional(),
+      exactDays: z.boolean().optional(),
+    })
+  ),
   asyncHandler(async (req: Request, res: Response) => {
-    const { isVip, days } = req.body as { isVip: boolean; days?: number };
+    const { isVip, days, exactDays } = req.body as { isVip: boolean; days?: number; exactDays?: boolean };
     const userId = String(req.params.id);
     const existing = await prisma.user.findUnique({ where: { id: userId } });
     if (!existing) throw new ApiError(404, 'User not found');
@@ -180,9 +186,9 @@ export const toggleUserVip = [
     if (isVip) {
       if (days) {
         const currentExpiry = existing.vipExpiresAt ? new Date(existing.vipExpiresAt) : null;
-        // If user already has active VIP with future expiry, add on top of existing remaining time
+        // If exactDays is true, set directly from now. Otherwise append to active remaining time.
         const baseDate =
-          currentExpiry && currentExpiry.getTime() > Date.now()
+          !exactDays && currentExpiry && currentExpiry.getTime() > Date.now()
             ? currentExpiry
             : new Date();
         vipExpiresAt = new Date(baseDate.getTime() + days * 24 * 60 * 60 * 1000);

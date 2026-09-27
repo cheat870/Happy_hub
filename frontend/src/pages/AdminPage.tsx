@@ -76,6 +76,42 @@ export function AdminPage() {
   } | null>(null);
   const [activityLoading, setActivityLoading] = useState(false);
 
+  // User VIP Management Modal State
+  const [vipModalUser, setVipModalUser] = useState<AdminUser | null>(null);
+  const [customVipDays, setCustomVipDays] = useState<string>('10');
+  const [vipSubmitting, setVipSubmitting] = useState(false);
+
+  const handleSetVipDuration = async (u: AdminUser, days: number | null, isLifetime = false) => {
+    setVipSubmitting(true);
+    try {
+      const isVip = days !== null || isLifetime;
+      const res = await api.post<{ user: any; isVip: boolean; vipExpiresAt: string | null }>(
+        `/admin/users/${u.id}/vip`,
+        { isVip, days: isLifetime ? undefined : (days ?? undefined), exactDays: true }
+      );
+      setUsers((prev) =>
+        prev.map((user) =>
+          user.id === u.id
+            ? { ...user, isVip: res.data.isVip, vipExpiresAt: res.data.vipExpiresAt }
+            : user
+        )
+      );
+      toast(
+        isLifetime
+          ? `បានកំណត់ VIP អចិន្ត្រៃយ៍ (Lifetime) ឱ្យ @${u.username} រួចរាល់! 👑`
+          : days !== null
+          ? `បានកំណត់ VIP ឱ្យ @${u.username} រយៈពេល ${days} ថ្ងៃរួចរាល់! 👑`
+          : `បានដក VIP ពី @${u.username} រួចរាល់!`,
+        'success'
+      );
+      setVipModalUser(null);
+    } catch (err) {
+      toast(errMessage(err, 'Failed to update VIP status.'), 'error');
+    } finally {
+      setVipSubmitting(false);
+    }
+  };
+
   const openUserActivity = async (u: AdminUser) => {
     setActivityUser(u);
     setActivityLoading(true);
@@ -693,13 +729,13 @@ export function AdminPage() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => toggleVip(u)}
+                            onClick={() => setVipModalUser(u)}
                             className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
                               u.isVip
                                 ? 'border-amber-400 bg-amber-500/10 text-amber-500 hover:bg-amber-500/20'
                                 : 'border-zinc-300 text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200'
                             }`}
-                            title={u.isVip ? 'Revoke VIP' : 'Grant VIP'}
+                            title="Manage VIP duration"
                           >
                             {u.isVip ? '👑 VIP' : '+ VIP'}
                           </button>
@@ -1068,6 +1104,182 @@ export function AdminPage() {
               <button
                 type="button"
                 onClick={() => setActivityUser(null)}
+                className="px-4 py-1.5 rounded-lg bg-zinc-200 dark:bg-zinc-700 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-300 dark:hover:bg-zinc-600 transition"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* VIP Duration Management Modal */}
+      {vipModalUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-2xl overflow-hidden">
+            {/* Modal Header */}
+            <div className="px-6 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between bg-zinc-50 dark:bg-zinc-800/50">
+              <div className="flex items-center gap-2">
+                <span className="text-xl">👑</span>
+                <div>
+                  <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                    កំណត់សុពលភាព VIP (Manage VIP)
+                  </h3>
+                  <p className="text-xs text-zinc-500">@{vipModalUser.username}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setVipModalUser(null)}
+                className="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 text-lg font-bold"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-6 space-y-4">
+              {/* Current Status Box */}
+              <div className="rounded-xl bg-amber-500/10 border border-amber-500/20 p-3 flex items-center justify-between">
+                <div>
+                  <div className="text-[11px] text-amber-500 font-bold uppercase tracking-wider">
+                    ស្ថានភាពបច្ចុប្បន្ន (Current Status)
+                  </div>
+                  <div className="text-xs font-semibold text-zinc-800 dark:text-zinc-200 mt-0.5">
+                    {vipModalUser.isVip ? (
+                      vipModalUser.vipExpiresAt ? (
+                        <>
+                          👑 VIP ({getVipRemainingTime(vipModalUser.vipExpiresAt).badgeText} - ផុតកំណត់:{' '}
+                          {new Date(vipModalUser.vipExpiresAt).toLocaleDateString('km-KH', {
+                            year: 'numeric',
+                            month: 'short',
+                            day: 'numeric',
+                          })}
+                          )
+                        </>
+                      ) : (
+                        '👑 VIP អចិន្ត្រៃយ៍ (Lifetime)'
+                      )
+                    ) : (
+                      'គណនីធម្មតា (Regular User)'
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Quick Preset Buttons */}
+              <div>
+                <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-2">
+                  ជ្រើសរើសរយៈពេលកំណត់រហ័ស (Quick Presets):
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={vipSubmitting}
+                    onClick={() => handleSetVipDuration(vipModalUser, 3)}
+                    className="p-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-xs font-bold text-amber-500 transition flex items-center justify-between shadow-sm"
+                  >
+                    <span>⚡ 3 ថ្ងៃ (3 Days)</span>
+                    <span className="text-[10px] text-amber-400 font-black">កំណត់</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={vipSubmitting}
+                    onClick={() => handleSetVipDuration(vipModalUser, 10)}
+                    className="p-2.5 rounded-xl border border-amber-500/50 bg-amber-500/20 hover:bg-amber-500/30 text-xs font-bold text-amber-500 transition flex items-center justify-between shadow-sm"
+                  >
+                    <span>🔥 10 ថ្ងៃ (10 Days)</span>
+                    <span className="text-[10px] text-amber-400 font-black">កំណត់</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={vipSubmitting}
+                    onClick={() => handleSetVipDuration(vipModalUser, 15)}
+                    className="p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 hover:border-amber-500 bg-zinc-50 dark:bg-zinc-800/80 hover:bg-amber-500/10 text-xs font-bold text-zinc-800 dark:text-zinc-200 transition flex items-center justify-between"
+                  >
+                    <span>✨ 15 ថ្ងៃ (15 Days)</span>
+                    <span className="text-[10px] text-amber-500">កំណត់</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={vipSubmitting}
+                    onClick={() => handleSetVipDuration(vipModalUser, 60)}
+                    className="p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 hover:border-amber-500 bg-zinc-50 dark:bg-zinc-800/80 hover:bg-amber-500/10 text-xs font-bold text-zinc-800 dark:text-zinc-200 transition flex items-center justify-between"
+                  >
+                    <span>📅 60 ថ្ងៃ (2 ខែ)</span>
+                    <span className="text-[10px] text-amber-500">កំណត់</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={vipSubmitting}
+                    onClick={() => handleSetVipDuration(vipModalUser, 180)}
+                    className="p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 hover:border-amber-500 bg-zinc-50 dark:bg-zinc-800/80 hover:bg-amber-500/10 text-xs font-bold text-zinc-800 dark:text-zinc-200 transition flex items-center justify-between"
+                  >
+                    <span>💎 180 ថ្ងៃ (6 ខែ)</span>
+                    <span className="text-[10px] text-amber-500">កំណត់</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={vipSubmitting}
+                    onClick={() => handleSetVipDuration(vipModalUser, null, true)}
+                    className="p-2.5 rounded-xl border border-purple-500/30 bg-purple-500/10 hover:bg-purple-500/20 text-xs font-bold text-purple-400 transition flex items-center justify-between"
+                  >
+                    <span>♾️ Lifetime VIP</span>
+                    <span className="text-[10px]">អចិន្ត្រៃយ៍</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Custom Days Input */}
+              <div className="pt-2 border-t border-zinc-200 dark:border-zinc-800">
+                <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
+                  ឬ បញ្ចូលចំនួនថ្ងៃជាក់លាក់ (Custom Days):
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="number"
+                    min="1"
+                    value={customVipDays}
+                    onChange={(e) => setCustomVipDays(e.target.value)}
+                    placeholder="ឧ. 10 ឬ 3"
+                    className="flex-1 rounded-xl border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-3 py-2 text-xs text-zinc-900 dark:text-white outline-none focus:border-amber-500"
+                  />
+                  <button
+                    type="button"
+                    disabled={vipSubmitting || !parseInt(customVipDays, 10)}
+                    onClick={() => handleSetVipDuration(vipModalUser, parseInt(customVipDays, 10))}
+                    className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 text-black text-xs font-bold hover:brightness-105 transition disabled:opacity-50"
+                  >
+                    {vipSubmitting ? '...' : 'កំណត់ (Apply)'}
+                  </button>
+                </div>
+              </div>
+
+              {/* Revoke Option */}
+              {vipModalUser.isVip && (
+                <div className="pt-2 border-t border-zinc-200 dark:border-zinc-800">
+                  <button
+                    type="button"
+                    disabled={vipSubmitting}
+                    onClick={() => handleSetVipDuration(vipModalUser, null)}
+                    className="w-full py-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 text-xs font-bold transition flex items-center justify-center gap-1.5"
+                  >
+                    <span>❌ ដក VIP ចេញ (Revoke VIP Access)</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="px-6 py-3 border-t border-zinc-200 dark:border-zinc-800 flex justify-end bg-zinc-50/50 dark:bg-zinc-800/50">
+              <button
+                type="button"
+                onClick={() => setVipModalUser(null)}
                 className="px-4 py-1.5 rounded-lg bg-zinc-200 dark:bg-zinc-700 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-300 dark:hover:bg-zinc-600 transition"
               >
                 Close
