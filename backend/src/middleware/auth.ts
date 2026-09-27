@@ -36,6 +36,84 @@ export function clearAuthCookie(res: Response) {
   });
 }
 
+interface DeviceSession {
+  deviceId: string;
+  lastActive: number;
+  userAgent: string;
+  ip: string;
+}
+
+const userDeviceSessions = new Map<string, Map<string, DeviceSession>>();
+const MAX_CONCURRENT_DEVICES = 2;
+const DEVICE_ACTIVE_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes inactivity timeout
+
+export function getDeviceId(req: Request): string {
+  const customId = req.headers['x-device-id'];
+  if (typeof customId === 'string' && customId.trim()) {
+    return customId.trim();
+  }
+  const ua = (req.headers['user-agent'] as string) || 'unknown-ua';
+  const ip = req.ip || req.socket?.remoteAddress || 'unknown-ip';
+  return `${ip}::${ua}`;
+}
+
+export function registerUserDevice(userId: string, req: Request): void {
+  const devId = getDeviceId(req);
+  let sessions = userDeviceSessions.get(userId);
+  if (!sessions) {
+    sessions = new Map<string, DeviceSession>();
+    userDeviceSessions.set(userId, sessions);
+  }
+  const now = Date.now();
+  for (const [id, s] of sessions.entries()) {
+    if (now - s.lastActive > DEVICE_ACTIVE_TIMEOUT_MS) {
+      sessions.delete(id);
+    }
+  }
+  sessions.set(devId, {
+    deviceId: devId,
+    lastActive: now,
+    userAgent: (req.headers['user-agent'] as string) || '',
+    ip: req.ip || '',
+  });
+}
+
+export function removeUserDevice(userId: string, req: Request): void {
+  const devId = getDeviceId(req);
+  const sessions = userDeviceSessions.get(userId);
+  if (sessions) {
+    sessions.delete(devId);
+  }
+}
+
+export function checkDeviceConcurrencyLimit(userId: string, req: Request): boolean {
+  const devId = getDeviceId(req);
+  const sessions = userDeviceSessions.get(userId);
+  if (!sessions) return true;
+
+  const now = Date.now();
+  const activeDevIds: string[] = [];
+  for (const [id, s] of sessions.entries()) {
+    if (now - s.lastActive <= DEVICE_ACTIVE_TIMEOUT_MS) {
+      activeDevIds.push(id);
+    } else {
+      sessions.delete(id);
+    }
+  }
+
+  // Already active device is allowed
+  if (activeDevIds.includes(devId)) {
+    return true;
+  }
+
+  // If already at maximum concurrent devices, disallow 3rd simultaneous device
+  if (activeDevIds.length >= MAX_CONCURRENT_DEVICES) {
+    return false;
+  }
+
+  return true;
+}
+
 function extractToken(req: Request): string | null {
   const header = req.headers.authorization;
   if (header?.startsWith('Bearer ')) return header.slice(7);
@@ -96,6 +174,24 @@ async function resolveUser(req: Request): Promise<User | null> {
       where: { id: user.id },
       data: { lastActiveAt: new Date() },
     }).catch(() => undefined);
+  }
+
+  // Concurrent device limit enforcement for non-admin users (Max 2 simultaneous devices)
+  if (user.role !== 'ADMIN') {
+    const isWatchOrStream =
+      req.originalUrl?.includes('/videos/') ||
+      req.originalUrl?.includes('/watch-time') ||
+      req.originalUrl?.includes('/heartbeat');
+
+    if (isWatchOrStream) {
+      if (!checkDeviceConcurrencyLimit(user.id, req)) {
+        throw new ApiError(
+          403,
+          'គណនីរបស់អ្នកកំពុងត្រូវបានបើកមើលលើ ២ ឧបករណ៍ផ្សេងគ្នារួចហើយ (Concurrent device limit reached: Max 2 devices). សូមចាកចេញពីឧបករណ៍ចាស់ជាមុនសិន!'
+        );
+      }
+    }
+    registerUserDevice(user.id, req);
   }
 
   return user;

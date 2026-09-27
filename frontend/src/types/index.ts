@@ -42,6 +42,7 @@ export interface Video {
   status: VideoStatus;
   isVipOnly?: boolean;
   isLocked?: boolean;
+  previewLimitSeconds?: number | null;
   createdAt: string;
   updatedAt: string;
   user?: VideoUser & { bio?: string; followersCount?: number; isFollowing?: boolean };
@@ -185,3 +186,32 @@ export interface VipOrderResponse {
   currency: string;
   planName: string;
 }
+
+export interface AdminVipOrder {
+  id: string;
+  plan: string;
+  amount: number;
+  status: string;
+  receiptUrl?: string | null;
+  transactionId?: string | null;
+  createdAt: string;
+  user: {
+    id: string;
+    username: string;
+    name: string;
+    email: string;
+    avatarUrl: string | null;
+    role: string;
+  };
+}
+
+export interface RevenueStats {
+  totalRevenue: number;
+  todayRevenue: number;
+  monthRevenue: number;
+  totalCompletedOrders: number;
+  pendingOrdersCount: number;
+  planBreakdown: Record<string, { count: number; total: number; name: string }>;
+  recentOrders: AdminVipOrder[];
+}
+

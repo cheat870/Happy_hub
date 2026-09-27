@@ -156,6 +156,8 @@ export function WatchPage() {
           title={video.title}
           isVipOnly={true}
           isLocked={Boolean(video.isLocked || (!isVip && !isOwner))}
+          previewLimitSeconds={video.previewLimitSeconds ?? 90}
+          user={user}
           onPlay={recordView}
           onOpenVipModal={() => setVipModalOpen(true)}
         />

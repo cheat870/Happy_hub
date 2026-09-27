@@ -102,5 +102,6 @@ router.get('/admin/reports', admin.listReports);
 router.post('/admin/reports/:id/resolve', admin.resolveReport);
 router.get('/admin/tags', admin.listTags);
 router.post('/admin/broadcast', admin.broadcastNotification);
+router.get('/admin/revenue', admin.getRevenueStats);
 
 export default router;

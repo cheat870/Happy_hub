@@ -6,9 +6,9 @@ import { useToast } from '../context/ToastContext';
 import { Avatar } from '../components/Avatar';
 import { ConfirmDialog, EmptyState, Spinner } from '../components/ui';
 import { timeAgo, formatCount, formatBytes, formatWatchTime, getVipRemainingTime } from '../utils/format';
-import type { AdminUser, ReportItem, Video } from '../types';
+import type { AdminUser, ReportItem, Video, RevenueStats } from '../types';
 
-type Tab = 'users' | 'videos' | 'comments' | 'reports' | 'tags';
+type Tab = 'revenue' | 'users' | 'videos' | 'comments' | 'reports' | 'tags';
 
 interface Stats {
   totalUsers: number;
@@ -33,6 +33,7 @@ interface TagRow {
 }
 
 const TABS: { id: Tab; label: string }[] = [
+  { id: 'revenue', label: '💰 Revenue & VIP Orders' },
   { id: 'users', label: 'Users' },
   { id: 'videos', label: 'Videos' },
   { id: 'comments', label: 'Comments' },
@@ -53,6 +54,7 @@ export function AdminPage() {
   const [comments, setComments] = useState<AdminComment[]>([]);
   const [reports, setReports] = useState<ReportItem[]>([]);
   const [reportStatus, setReportStatus] = useState<'OPEN' | 'RESOLVED' | 'DISMISSED'>('OPEN');
+  const [revenueStats, setRevenueStats] = useState<RevenueStats | null>(null);
   const [tags, setTags] = useState<TagRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -105,6 +107,14 @@ export function AdminPage() {
   const load = useCallback(() => {
     setLoading(true);
     setError(null);
+    if (tab === 'revenue') {
+      api
+        .get<RevenueStats>('/admin/revenue')
+        .then((res) => setRevenueStats(res.data))
+        .catch((err) => setError(errMessage(err, 'Failed to load revenue stats.')))
+        .finally(() => setLoading(false));
+      return;
+    }
     const path =
       tab === 'users'
         ? '/admin/users'
@@ -248,6 +258,26 @@ export function AdminPage() {
       ]
     : [];
 
+  const approveVipOrder = async (orderId: string) => {
+    try {
+      await api.post(`/vip/orders/${orderId}/approve`);
+      toast('បានអនុម័ត VIP Order ជោគជ័យ! (Order Approved)', 'success');
+      load();
+    } catch (err) {
+      toast(errMessage(err, 'Failed to approve order.'), 'error');
+    }
+  };
+
+  const rejectVipOrder = async (orderId: string) => {
+    try {
+      await api.post(`/vip/orders/${orderId}/reject`);
+      toast('បានបដិសេធ Order (Order Rejected).', 'info');
+      load();
+    } catch (err) {
+      toast(errMessage(err, 'Failed to reject order.'), 'error');
+    }
+  };
+
   const showSearch = tab === 'users' || tab === 'videos';
 
   return (
@@ -315,6 +345,183 @@ export function AdminPage() {
           </div>
         ) : error ? (
           <EmptyState title="Could not load" message={error} />
+        ) : tab === 'revenue' ? (
+          !revenueStats ? (
+            <EmptyState title="No revenue data available" />
+          ) : (
+            <div className="space-y-6">
+              {/* 1. KPI Cards */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                <div className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 shadow-sm">
+                  <p className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">ចំណូលសរុប (Total Revenue)</p>
+                  <p className="mt-1 text-2xl font-black text-emerald-500">
+                    ${revenueStats.totalRevenue.toFixed(2)}
+                  </p>
+                  <p className="text-[11px] text-zinc-400 mt-0.5">USD Confirmed</p>
+                </div>
+
+                <div className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 shadow-sm">
+                  <p className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">ចំណូលថ្ងៃនេះ (Today)</p>
+                  <p className="mt-1 text-2xl font-black text-amber-500">
+                    ${revenueStats.todayRevenue.toFixed(2)}
+                  </p>
+                  <p className="text-[11px] text-zinc-400 mt-0.5">Today's earnings</p>
+                </div>
+
+                <div className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 shadow-sm">
+                  <p className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">ចំណូលខែនេះ (This Month)</p>
+                  <p className="mt-1 text-2xl font-black text-sky-500">
+                    ${revenueStats.monthRevenue.toFixed(2)}
+                  </p>
+                  <p className="text-[11px] text-zinc-400 mt-0.5">Current month</p>
+                </div>
+
+                <div className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 shadow-sm">
+                  <p className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">ការទិញជោគជ័យ (Completed)</p>
+                  <p className="mt-1 text-2xl font-black text-zinc-900 dark:text-zinc-50">
+                    {revenueStats.totalCompletedOrders}
+                  </p>
+                  <p className="text-[11px] text-emerald-500 mt-0.5 font-medium">Orders Approved</p>
+                </div>
+
+                <div className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 shadow-sm">
+                  <p className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">រង់ចាំអនុម័ត (Pending)</p>
+                  <p className={`mt-1 text-2xl font-black ${revenueStats.pendingOrdersCount > 0 ? 'text-rose-500 animate-pulse' : 'text-zinc-400'}`}>
+                    {revenueStats.pendingOrdersCount}
+                  </p>
+                  <p className="text-[11px] text-zinc-400 mt-0.5">Needs review</p>
+                </div>
+              </div>
+
+              {/* 2. Plan Breakdown */}
+              <div className="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900 shadow-sm">
+                <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2 mb-3">
+                  <span>📊 ចំណូលតាមកញ្ចប់នីមួយៗ (VIP Plan Revenue Breakdown)</span>
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {Object.entries(revenueStats.planBreakdown || {}).map(([key, p]) => (
+                    <div key={key} className="rounded-lg bg-zinc-50 dark:bg-zinc-800/60 p-3.5 border border-zinc-200/60 dark:border-zinc-700/60">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-zinc-700 dark:text-zinc-300">{p.name}</span>
+                        <span className="text-xs font-black px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400">{p.count} Orders</span>
+                      </div>
+                      <p className="text-lg font-black text-emerald-500 mt-2">${p.total.toFixed(2)} USD</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* 3. Recent VIP Orders Table */}
+              <div className="rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900 overflow-hidden shadow-sm">
+                <div className="p-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
+                  <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+                    <span>📜 ប្រវត្តិ និងវិក្កយបត្រ VIP ថ្មីៗ (Recent VIP Orders & Payments)</span>
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={load}
+                    className="text-xs text-brand-500 hover:underline font-semibold"
+                  >
+                    ↻ ផ្ទុកឡើងវិញ (Refresh)
+                  </button>
+                </div>
+
+                {revenueStats.recentOrders.length === 0 ? (
+                  <div className="py-12 text-center text-sm text-zinc-500">មិនទាន់មាន Order ណាឡើយ</div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-sm text-zinc-600 dark:text-zinc-300">
+                      <thead className="bg-zinc-50 text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
+                        <tr>
+                          <th className="px-4 py-3">អតិថិជន (User)</th>
+                          <th className="px-4 py-3">កញ្ចប់ (Plan)</th>
+                          <th className="px-4 py-3">ចំនួនទឹកប្រាក់ (Amount)</th>
+                          <th className="px-4 py-3">ស្ថានភាព (Status)</th>
+                          <th className="px-4 py-3">ព័ត៌មានបង់ប្រាក់ (Ref / Receipt)</th>
+                          <th className="px-4 py-3">កាលបរិច្ឆេទ (Date)</th>
+                          <th className="px-4 py-3 text-right">សកម្មភាព (Actions)</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
+                        {revenueStats.recentOrders.map((o) => (
+                          <tr key={o.id} className="hover:bg-zinc-50/50 dark:hover:bg-zinc-800/40">
+                            <td className="px-4 py-3">
+                              <div className="flex items-center gap-3">
+                                <Avatar name={o.user.name} url={o.user.avatarUrl} size={32} />
+                                <div>
+                                  <p className="font-semibold text-zinc-900 dark:text-zinc-50">{o.user.name || o.user.username}</p>
+                                  <p className="text-xs text-zinc-400">@{o.user.username} {o.user.email ? `· ${o.user.email}` : ''}</p>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="px-4 py-3 whitespace-nowrap">
+                              <span className="font-bold text-amber-500">
+                                {o.plan === 'PLAN_15D' ? 'VIP 15 ថ្ងៃ' : o.plan === 'PLAN_2M' ? 'VIP 2 ខែ' : o.plan === 'PLAN_6M' ? 'VIP 6 ខែ' : o.plan}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 whitespace-nowrap">
+                              <span className="font-black text-emerald-500">${o.amount.toFixed(2)}</span>
+                            </td>
+                            <td className="px-4 py-3 whitespace-nowrap">
+                              {o.status === 'COMPLETED' ? (
+                                <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
+                                  ✓ COMPLETED
+                                </span>
+                              ) : o.status === 'PENDING_APPROVAL' ? (
+                                <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20 animate-pulse">
+                                  ⏳ PENDING REVIEW
+                                </span>
+                              ) : (
+                                <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-zinc-500/10 text-zinc-400">
+                                  {o.status}
+                                </span>
+                              )}
+                            </td>
+                            <td className="px-4 py-3 text-xs">
+                              {o.transactionId && <p className="font-mono text-zinc-300">{o.transactionId}</p>}
+                              {o.receiptUrl && (
+                                <a
+                                  href={o.receiptUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="text-brand-500 hover:underline flex items-center gap-1 font-semibold mt-0.5"
+                                >
+                                  <span>🧾 មើលវិក្កយបត្រ (Receipt)</span>
+                                </a>
+                              )}
+                            </td>
+                            <td className="px-4 py-3 whitespace-nowrap text-xs text-zinc-400 font-mono">
+                              {timeAgo(o.createdAt)}
+                            </td>
+                            <td className="px-4 py-3 text-right whitespace-nowrap">
+                              {(o.status === 'PENDING_APPROVAL' || o.status === 'PENDING') && (
+                                <div className="flex items-center justify-end gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => approveVipOrder(o.id)}
+                                    className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow transition active:scale-95"
+                                  >
+                                    Approve 👑
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => rejectVipOrder(o.id)}
+                                    className="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-rose-950/60 text-zinc-400 hover:text-rose-400 font-semibold text-xs border border-zinc-700 transition active:scale-95"
+                                  >
+                                    Reject
+                                  </button>
+                                </div>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+          )
         ) : tab === 'users' ? (
           users.length === 0 ? (
             <EmptyState title="No users found" />

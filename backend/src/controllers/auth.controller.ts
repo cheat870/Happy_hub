@@ -8,7 +8,7 @@ import { hashPassword, verifyPassword } from '../utils/password';
 import { signToken } from '../utils/jwt';
 import { toSafeUser } from '../utils/serializers';
 import { ApiError } from '../middleware/error';
-import { clearAuthCookie, requireAuth, setAuthCookie } from '../middleware/auth';
+import { clearAuthCookie, requireAuth, setAuthCookie, removeUserDevice } from '../middleware/auth';
 import { validateBody } from '../middleware/validate';
 import { fetchGoogleUser, googleAuthUrl, generateOAuthState, verifyOAuthState } from '../services/google.service';
 import { sendPasswordResetEmail } from '../services/email.service';
@@ -163,7 +163,10 @@ export const quickLogin = asyncHandler(async (_req: Request, res: Response) => {
   });
 });
 
-export const logout = asyncHandler(async (_req: Request, res: Response) => {
+export const logout = asyncHandler(async (req: Request, res: Response) => {
+  if (req.user) {
+    removeUserDevice(req.user.id, req);
+  }
   clearAuthCookie(res);
   res.json({ ok: true });
 });

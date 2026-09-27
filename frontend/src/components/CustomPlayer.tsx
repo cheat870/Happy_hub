@@ -8,6 +8,8 @@ interface CustomPlayerProps {
   title?: string;
   isVipOnly?: boolean;
   isLocked?: boolean;
+  previewLimitSeconds?: number | null;
+  user?: { id: string; username: string; name?: string; role?: string; isVip?: boolean } | null;
   onPlay?: () => void;
   onOpenVipModal?: () => void;
 }
@@ -33,11 +35,19 @@ export function CustomPlayer({
   title,
   isVipOnly,
   isLocked,
+  previewLimitSeconds,
+  user,
   onPlay,
   onOpenVipModal,
 }: CustomPlayerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+
+  const previewCap = isLocked ? (previewLimitSeconds || 90) : null;
+  const [previewEnded, setPreviewEnded] = useState(false);
+  const [resumePrompt, setResumePrompt] = useState<{ time: number } | null>(null);
+  const [watermarkPos, setWatermarkPos] = useState({ x: 20, y: 25 });
+  const lastSaveTimeRef = useRef(0);
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -51,6 +61,17 @@ export function CustomPlayer({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isCssFullscreen, setIsCssFullscreen] = useState(false);
   const [isPiPAvailable, setIsPiPAvailable] = useState(false);
+
+  // Dynamic Floating Watermark: drifts across screen every 12 seconds
+  useEffect(() => {
+    if (!user) return;
+    const interval = setInterval(() => {
+      const x = Math.floor(Math.random() * 60) + 15;
+      const y = Math.floor(Math.random() * 60) + 15;
+      setWatermarkPos({ x, y });
+    }, 12000);
+    return () => clearInterval(interval);
+  }, [user]);
 
   // Periodically report watch time (every 15 seconds) while actively playing
   useEffect(() => {
@@ -91,23 +112,76 @@ export function CustomPlayer({
   // Video event handlers
   const handleTimeUpdate = () => {
     if (!videoRef.current) return;
-    setCurrentTime(videoRef.current.currentTime);
+    const cur = videoRef.current.currentTime;
+    setCurrentTime(cur);
 
     if (videoRef.current.buffered.length > 0) {
       const buffEnd = videoRef.current.buffered.end(videoRef.current.buffered.length - 1);
       setBuffered(buffEnd);
     }
+
+    // VIP Preview Limit Check (e.g. 90s)
+    if (previewCap && cur >= previewCap) {
+      videoRef.current.pause();
+      setIsPlaying(false);
+      setPreviewEnded(true);
+      if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => undefined);
+      }
+      setIsFullscreen(false);
+      setIsCssFullscreen(false);
+      return;
+    }
+
+    // Save playback position periodically (every 4 seconds)
+    if (videoId && Date.now() - lastSaveTimeRef.current > 4000) {
+      lastSaveTimeRef.current = Date.now();
+      try {
+        localStorage.setItem(`vh_playback_${videoId}`, String(Math.floor(cur)));
+      } catch {}
+    }
   };
 
   const handleLoadedMetadata = () => {
     if (!videoRef.current) return;
-    setDuration(videoRef.current.duration);
+    const dur = videoRef.current.duration;
+    setDuration(dur);
+
+    // Check saved playback position
+    if (videoId) {
+      try {
+        const saved = localStorage.getItem(`vh_playback_${videoId}`);
+        if (saved) {
+          const t = parseFloat(saved);
+          if (t > 5 && (!dur || t < dur - 10)) {
+            if (previewCap && t >= previewCap) {
+              setPreviewEnded(true);
+            } else {
+              setResumePrompt({ time: t });
+            }
+          }
+        }
+      } catch {}
+    }
+  };
+
+  const handleEnded = () => {
+    setIsPlaying(false);
+    if (videoId) {
+      try {
+        localStorage.removeItem(`vh_playback_${videoId}`);
+      } catch {}
+    }
   };
 
   const togglePlay = () => {
     if (!videoRef.current) return;
+    if (previewEnded) {
+      onOpenVipModal?.();
+      return;
+    }
     if (videoRef.current.paused) {
-      videoRef.current.play();
+      videoRef.current.play().catch(() => undefined);
       setIsPlaying(true);
       onPlay?.();
     } else {
@@ -119,7 +193,14 @@ export function CustomPlayer({
 
   const seekRelative = (delta: number) => {
     if (!videoRef.current) return;
-    const target = Math.max(0, Math.min(duration, videoRef.current.currentTime + delta));
+    const maxAllowed = previewCap || duration;
+    const target = Math.max(0, Math.min(maxAllowed, videoRef.current.currentTime + delta));
+    if (previewCap && target >= previewCap) {
+      videoRef.current.pause();
+      setIsPlaying(false);
+      setPreviewEnded(true);
+      return;
+    }
     videoRef.current.currentTime = target;
     setCurrentTime(target);
     resetControlsTimeout();
@@ -128,8 +209,16 @@ export function CustomPlayer({
   const handleSeekChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = parseFloat(e.target.value);
     if (!videoRef.current) return;
-    videoRef.current.currentTime = val;
-    setCurrentTime(val);
+    const maxAllowed = previewCap || duration;
+    const target = Math.min(val, maxAllowed);
+    if (previewCap && val >= previewCap) {
+      videoRef.current.pause();
+      setIsPlaying(false);
+      setPreviewEnded(true);
+      return;
+    }
+    videoRef.current.currentTime = target;
+    setCurrentTime(target);
     resetControlsTimeout();
   };
 
@@ -370,8 +459,8 @@ export function CustomPlayer({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [togglePlay, seekRelative, toggleMute, toggleFullscreen]);
 
-  // VIP Locked Screen
-  if (isLocked) {
+  // VIP Locked Screen when no videoUrl / src is available
+  if (isLocked && !src) {
     return (
       <div className="relative aspect-video w-full rounded-2xl bg-neutral-950 overflow-hidden border border-amber-500/30 flex items-center justify-center text-center p-6 shadow-2xl">
         {poster && (
@@ -410,8 +499,9 @@ export function CustomPlayer({
     );
   }
 
-  const progressPercent = duration ? (currentTime / duration) * 100 : 0;
-  const bufferedPercent = duration ? (buffered / duration) * 100 : 0;
+  const maxPlayableTime = previewCap || duration;
+  const progressPercent = maxPlayableTime ? (currentTime / maxPlayableTime) * 100 : 0;
+  const bufferedPercent = maxPlayableTime ? (buffered / maxPlayableTime) * 100 : 0;
 
   return (
     <div
@@ -433,6 +523,7 @@ export function CustomPlayer({
         x5-playsinline="true"
         onTimeUpdate={handleTimeUpdate}
         onLoadedMetadata={handleLoadedMetadata}
+        onEnded={handleEnded}
         onPlay={() => {
           setIsPlaying(true);
           onPlay?.();
@@ -441,6 +532,119 @@ export function CustomPlayer({
         className="w-full h-full object-contain cursor-pointer"
         onClick={togglePlay}
       />
+
+      {/* Dynamic Floating Watermark to prevent screen leaks */}
+      {user && (
+        <div
+          className="absolute pointer-events-none z-20 select-none px-2.5 py-1 rounded bg-black/40 backdrop-blur-[2px] border border-white/10 text-[10px] sm:text-xs font-mono text-white/50 tracking-wider shadow transition-all duration-1000 ease-in-out"
+          style={{
+            top: `${watermarkPos.y}%`,
+            left: `${watermarkPos.x}%`,
+          }}
+        >
+          HappyHub • @{user.username} • {user.id ? user.id.slice(0, 6) : ''}
+        </div>
+      )}
+
+      {/* VIP Free Preview Floating Status Banner */}
+      {previewCap && !previewEnded && (
+        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-30 pointer-events-auto flex items-center gap-2 px-3 py-1 rounded-full bg-gradient-to-r from-amber-500/90 via-yellow-400/90 to-amber-500/90 text-black text-xs font-bold shadow-xl backdrop-blur-md">
+          <span>⚡ VIP Free Preview: {formatTime(currentTime)} / {formatTime(previewCap)}</span>
+          <button
+            type="button"
+            onClick={onOpenVipModal}
+            className="ml-1 px-2.5 py-0.5 rounded-full bg-black text-amber-300 font-extrabold text-[11px] hover:bg-neutral-900 transition"
+          >
+            ទិញ VIP 👑
+          </button>
+        </div>
+      )}
+
+      {/* Resume Playback Prompt Banner */}
+      {resumePrompt && !previewEnded && (
+        <div className="absolute bottom-20 left-4 z-40 flex items-center gap-3 p-3 rounded-xl bg-neutral-900/95 border border-amber-500/40 text-white shadow-2xl backdrop-blur-md pointer-events-auto animate-fade-in">
+          <div className="text-xs">
+            <div className="font-bold text-amber-400 flex items-center gap-1">
+              <span>▶️</span>
+              <span>បន្តការទស្សនា (Resume)?</span>
+            </div>
+            <div className="text-neutral-300 mt-0.5">ពីចំណុច {formatTime(resumePrompt.time)}</div>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                if (videoRef.current) {
+                  videoRef.current.currentTime = resumePrompt.time;
+                  setCurrentTime(resumePrompt.time);
+                  videoRef.current.play().catch(() => undefined);
+                  setIsPlaying(true);
+                }
+                setResumePrompt(null);
+              }}
+              className="px-3 py-1.5 rounded-lg bg-amber-400 text-black font-bold text-xs hover:bg-amber-300 transition"
+            >
+              បន្ត ▶
+            </button>
+            <button
+              type="button"
+              onClick={() => setResumePrompt(null)}
+              className="p-1.5 rounded-lg text-neutral-400 hover:text-white text-xs transition"
+              title="ចាប់ផ្ដើមពីដើម"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* VIP Locked Overlay when Preview Limit Reached */}
+      {previewEnded && (
+        <div className="absolute inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-6 text-center pointer-events-auto">
+          <div className="relative z-10 max-w-md mx-auto space-y-4">
+            <div className="w-16 h-16 rounded-2xl bg-amber-500/20 border border-amber-400/40 text-amber-400 text-3xl flex items-center justify-center mx-auto shadow-lg shadow-amber-500/20 animate-pulse">
+              👑
+            </div>
+            <div>
+              <div className="inline-block px-3 py-1 rounded-full text-xs font-black tracking-wide uppercase bg-gradient-to-r from-amber-400 to-yellow-400 text-black mb-2 shadow">
+                ⏱️ Preview Ended (90s)
+              </div>
+              <h3 className="text-xl font-bold text-white line-clamp-1">{title || 'VIP Premium Content'}</h3>
+              <p className="text-xs text-amber-300 font-semibold mt-1 leading-relaxed">
+                សុពលភាពទស្សនាសាកល្បង 90 វិនាទីបានបញ្ចប់!
+              </p>
+              <p className="text-xs text-neutral-300 mt-1 leading-relaxed">
+                សូមដំឡើងគណនី VIP ដើម្បីទស្សនាវីដេអូពេញលេញគ្មានដែនកំណត់ និងដោនឡូតកម្រិត 1080p!
+              </p>
+            </div>
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={onOpenVipModal}
+                className="w-full py-3.5 px-6 rounded-xl font-bold text-black bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 hover:from-amber-300 hover:to-yellow-400 active:scale-[0.98] transition shadow-lg shadow-amber-500/40 flex items-center justify-center gap-2"
+              >
+                <span>👑 Upgrade VIP with ABA KHQR / ដំឡើង VIP</span>
+                <span className="text-sm font-black">→</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (videoRef.current) {
+                    videoRef.current.currentTime = 0;
+                    setCurrentTime(0);
+                    setPreviewEnded(false);
+                    videoRef.current.play().catch(() => undefined);
+                    setIsPlaying(true);
+                  }
+                }}
+                className="w-full py-2.5 px-4 rounded-xl text-xs font-semibold text-neutral-400 hover:text-white hover:bg-white/10 transition"
+              >
+                ↺ ចាប់ផ្ដើមមើលសាកល្បងឡើងវិញ (Replay Preview)
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Double Tap Left/Right Zones for Mobile Seeking */}
       <div
@@ -532,7 +736,7 @@ export function CustomPlayer({
             <input
               type="range"
               min={0}
-              max={duration || 100}
+              max={maxPlayableTime || 100}
               step={0.1}
               value={currentTime}
               onChange={handleSeekChange}
@@ -603,7 +807,12 @@ export function CustomPlayer({
               <div className="text-xs font-mono text-neutral-300">
                 <span>{formatTime(currentTime)}</span>
                 <span className="mx-1 text-neutral-500">/</span>
-                <span>{formatTime(duration)}</span>
+                <span>{formatTime(previewCap || duration)}</span>
+                {previewCap && (
+                  <span className="ml-1 text-[10px] text-amber-400 font-sans font-bold">
+                    (Preview)
+                  </span>
+                )}
               </div>
             </div>
 

@@ -397,3 +397,109 @@ export const broadcastNotification = [
     res.json({ ok: true, sent: result.count });
   }),
 ];
+
+/** Admin: Revenue Analytics & Completed VIP Orders */
+export const getRevenueStats = [
+  ...adminOnly,
+  asyncHandler(async (_req: Request, res: Response) => {
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+
+    const [
+      allCompletedOrders,
+      todayCompletedOrders,
+      monthCompletedOrders,
+      pendingOrdersCount,
+      recentOrders,
+    ] = await Promise.all([
+      // Total approved/completed orders
+      prisma.vipOrder.findMany({
+        where: { status: 'COMPLETED' },
+        select: { amount: true, plan: true },
+      }),
+      // Today completed orders
+      prisma.vipOrder.findMany({
+        where: {
+          status: 'COMPLETED',
+          createdAt: { gte: startOfToday },
+        },
+        select: { amount: true },
+      }),
+      // This month completed orders
+      prisma.vipOrder.findMany({
+        where: {
+          status: 'COMPLETED',
+          createdAt: { gte: startOfMonth },
+        },
+        select: { amount: true },
+      }),
+      // Pending orders awaiting admin review
+      prisma.vipOrder.count({
+        where: { status: { in: ['PENDING_APPROVAL', 'PENDING'] } },
+      }),
+      // Recent orders (both completed and pending for monitoring)
+      prisma.vipOrder.findMany({
+        orderBy: { createdAt: 'desc' },
+        take: 50,
+        include: {
+          user: {
+            select: {
+              id: true,
+              username: true,
+              name: true,
+              email: true,
+              avatarUrl: true,
+              role: true,
+            },
+          },
+        },
+      }),
+    ]);
+
+    const totalRevenue = allCompletedOrders.reduce((acc, o) => acc + (o.amount || 0), 0);
+    const todayRevenue = todayCompletedOrders.reduce((acc, o) => acc + (o.amount || 0), 0);
+    const monthRevenue = monthCompletedOrders.reduce((acc, o) => acc + (o.amount || 0), 0);
+
+    // Plan breakdown
+    const planBreakdown: Record<string, { count: number; total: number; name: string }> = {
+      PLAN_15D: { count: 0, total: 0, name: 'VIP 15 ថ្ងៃ ($1.00)' },
+      PLAN_2M: { count: 0, total: 0, name: 'VIP 2 ខែ ($5.00)' },
+      PLAN_6M: { count: 0, total: 0, name: 'VIP 6 ខែ ($10.00)' },
+      OTHER: { count: 0, total: 0, name: 'Other Plans' },
+    };
+
+    for (const order of allCompletedOrders) {
+      const planKey =
+        order.plan === 'PLAN_15D' || order.plan === 'MONTHLY'
+          ? 'PLAN_15D'
+          : order.plan === 'PLAN_2M' || order.plan === 'YEARLY'
+          ? 'PLAN_2M'
+          : order.plan === 'PLAN_6M' || order.plan === 'LIFETIME'
+          ? 'PLAN_6M'
+          : 'OTHER';
+      planBreakdown[planKey].count += 1;
+      planBreakdown[planKey].total += order.amount || 0;
+    }
+
+    res.json({
+      totalRevenue,
+      todayRevenue,
+      monthRevenue,
+      totalCompletedOrders: allCompletedOrders.length,
+      pendingOrdersCount,
+      planBreakdown,
+      recentOrders: recentOrders.map((o) => ({
+        id: o.id,
+        plan: o.plan,
+        amount: o.amount,
+        status: o.status,
+        receiptUrl: o.receiptUrl,
+        transactionId: o.transactionId,
+        createdAt: o.createdAt,
+        user: o.user,
+      })),
+    });
+  }),
+];
+

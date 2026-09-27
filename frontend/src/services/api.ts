@@ -6,12 +6,26 @@ export const api = axios.create({
   headers: { 'X-Requested-With': 'XMLHttpRequest' },
 });
 
-// Attach Bearer token for cross-origin / iframe / Safari / Telegram Mini App environments
+function getDeviceId(): string {
+  try {
+    let id = localStorage.getItem('vh_device_id');
+    if (!id) {
+      id = 'dev_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+      localStorage.setItem('vh_device_id', id);
+    }
+    return id;
+  } catch {
+    return 'dev_fallback';
+  }
+}
+
+// Attach Bearer token and Device ID for cross-origin / multi-device concurrency control
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('vh_token');
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
+  config.headers['X-Device-Id'] = getDeviceId();
   return config;
 });
 

@@ -5,6 +5,7 @@ import { prisma } from './config/prisma';
 import { env } from './config/env';
 import { isGoogleConfigured, isR2Configured } from './config/env';
 import { registerTelegramWebhook, handleTelegramWebhook } from './controllers/telegram.controller';
+import { sendVipExpiryWarningEmail } from './services/email.service';
 
 async function main() {
   await prisma.$connect();
@@ -101,6 +102,72 @@ async function main() {
     };
     runVipExpiry(); // Run once on startup
     setInterval(runVipExpiry, 60 * 1000); // Check every 60 seconds
+
+    // VIP Expiry Warning alerts (runs on startup, then every 30 minutes)
+    const runVipExpiryWarningAlerts = async () => {
+      try {
+        const now = new Date();
+        const in48Hours = new Date(now.getTime() + 48 * 60 * 60 * 1000);
+
+        const expiringUsers = await prisma.user.findMany({
+          where: {
+            role: { not: 'ADMIN' },
+            isVip: true,
+            banned: false,
+            vipExpiresAt: {
+              gt: now,
+              lte: in48Hours,
+            },
+          },
+          select: {
+            id: true,
+            email: true,
+            name: true,
+            username: true,
+            vipExpiresAt: true,
+          },
+        });
+
+        if (expiringUsers.length === 0) return;
+
+        const adminUser = await prisma.user.findFirst({ where: { role: 'ADMIN' } });
+
+        for (const user of expiringUsers) {
+          const diffMs = new Date(user.vipExpiresAt!).getTime() - now.getTime();
+          const hoursLeft = Math.max(1, Math.round(diffMs / (1000 * 60 * 60)));
+          const timeLeftStr = hoursLeft > 24 ? `ប្រហែល ${Math.ceil(hoursLeft / 24)} ថ្ងៃទៀត` : `ប្រហែល ${hoursLeft} ម៉ោងទៀត`;
+
+          // Only send alert if we haven't sent one within the last 20 hours
+          const recentAlert = await prisma.notification.findFirst({
+            where: {
+              userId: user.id,
+              type: 'ADMIN_BROADCAST',
+              message: { contains: 'ការដាស់តឿន៖ សុពលភាព VIP' },
+              createdAt: { gte: new Date(now.getTime() - 20 * 60 * 60 * 1000) },
+            },
+          });
+
+          if (recentAlert) continue;
+
+          await prisma.notification.create({
+            data: {
+              userId: user.id,
+              actorId: adminUser?.id || user.id,
+              type: 'ADMIN_BROADCAST',
+              message: `⚠️ ការដាស់តឿន៖ សុពលភាព VIP របស់អ្នកនឹងផុតកំណត់ក្នុងរយៈពេល ${timeLeftStr} (${new Date(user.vipExpiresAt!).toLocaleDateString('km-KH')})។ សូមបន្តសុពលភាពជាមុន ដើម្បីជៀសវាងការខកខាន ឬការបិទគណនីស្វ័យប្រវត្តិ!`,
+              read: false,
+            },
+          });
+
+          sendVipExpiryWarningEmail(user.email, user.name || user.username, timeLeftStr, new Date(user.vipExpiresAt!)).catch(() => undefined);
+          console.log(`[VIP Warning Cron] Sent expiry warning alert to ${user.username} (${timeLeftStr} remaining).`);
+        }
+      } catch (err) {
+        console.error('[VIP Warning Cron Error]', err);
+      }
+    };
+    runVipExpiryWarningAlerts();
+    setInterval(runVipExpiryWarningAlerts, 30 * 60 * 1000);
   });
 }
 
