@@ -1,9 +1,10 @@
 import type { Request, Response } from 'express';
 import crypto from 'crypto';
+import jwt from 'jsonwebtoken';
 import { PutObjectCommand } from '@aws-sdk/client-s3';
 import { prisma } from '../config/prisma';
 import { getR2Client, publicUrlFor, r2Bucket } from '../config/r2';
-import { isR2Configured } from '../config/env';
+import { env, isR2Configured } from '../config/env';
 import { VIP_PLANS } from './vip.controller';
 import { sendVipApprovedEmail } from '../services/email.service';
 
@@ -26,6 +27,59 @@ async function callTelegram(method: string, payload: Record<string, any>): Promi
 }
 
 const processedUpdates = new Set<string>();
+
+/**
+ * Generate a secure Magic Upload URL with temporary JWT token, pre-filled Title and Tags.
+ * Enables 1-click Auto-Upload to HappyHub directly from Telegram.
+ */
+async function generateMagicUploadUrl(caption?: string, defaultFileName?: string): Promise<{ magicUrl: string; title: string; tags: string[] }> {
+  let adminUser = await prisma.user.findFirst({
+    where: { role: 'ADMIN' },
+    orderBy: { createdAt: 'asc' },
+  });
+  if (!adminUser) {
+    adminUser = await prisma.user.findFirst({
+      where: { username: { in: ['cheat182006', 'socheat', 'admin'] } },
+    });
+  }
+
+  const rawCaption = (caption || '').trim();
+  let title = rawCaption.split('\n')[0]?.trim();
+  if (!title) {
+    title = defaultFileName?.replace(/\.[^/.]+$/, '').replace(/_+/g, ' ') || `HappyHub Video ${new Date().toLocaleDateString('km-KH')}`;
+  }
+  if (title.length > 100) title = title.substring(0, 97) + '...';
+
+  const tags: string[] = [];
+  const tagMatches = rawCaption.match(/#(\w+)/g);
+  if (tagMatches) {
+    tags.push(...tagMatches.map((t: string) => t.replace('#', '').toLowerCase()).slice(0, 10));
+  }
+
+  const baseUrl = env.FRONTEND_URL || 'https://happy-hub-1tzq.onrender.com';
+  if (!adminUser) {
+    return { magicUrl: `${baseUrl}/upload`, title, tags };
+  }
+
+  const token = jwt.sign(
+    { userId: adminUser.id, role: adminUser.role },
+    env.JWT_SECRET,
+    { expiresIn: '2h' }
+  );
+
+  const queryParams = new URLSearchParams({
+    token,
+    title,
+    tags: tags.join(','),
+    auto: 'true',
+  });
+
+  return {
+    magicUrl: `${baseUrl}/upload?${queryParams.toString()}`,
+    title,
+    tags,
+  };
+}
 
 /**
  * Handle incoming updates via Telegram Webhook (24/7 on Render)
@@ -306,27 +360,31 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
         // Delete the original video message immediately so it's not visible
         await safeDelete(msg.message_id);
 
+        const { magicUrl, title: videoTitle } = await generateMagicUploadUrl(msg.caption, videoObj.file_name);
+
         const sentTooBig = await callTelegram('sendMessage', {
           chat_id: chatId,
           parse_mode: 'Markdown',
           disable_web_page_preview: true,
           reply_markup: {
             inline_keyboard: [
-              [{ text: '📤 ទៅកាន់ទំព័រ Upload លើ HappyHub', url: 'https://happy-hub-1tzq.onrender.com/upload' }],
+              [{ text: '⚡ បើក Auto-Upload ក្នុង Telegram', web_app: { url: magicUrl } }],
+              [{ text: '🌐 បើកលើ Browser (Chrome/Safari)', url: magicUrl }],
               [{ text: '🗑️ លុបសារនេះចេញ (Delete)', callback_data: 'del_self' }],
             ],
           },
-          text: `⚠️ *File វីដេអូនេះមានទំហំធំពេក (${mb} MB)*\n\n` +
-            `Telegram Bot API អនុញ្ញាតឱ្យ Bot ទាញយក File បានត្រឹមតែ *20 MB* ចុះក្រោមប៉ុណ្ណោះ។\n\n` +
-            `💡 *ដំណោះស្រាយដើម្បី Upload វីដេអូធំៗ (ដល់ 500MB+):*\n` +
-            `👉 ចូលទៅកាន់ [ទំព័រ Upload លើ HappyHub](https://happy-hub-1tzq.onrender.com/upload)\n` +
-            `Admin អាចជ្រើសរើស File វីដេអូពីទូរស័ព្ទ ឬកុំព្យូទ័រផ្ទាល់ Upload ចូល HappyHub ដោយផ្ទាល់លឿនបំផុត!\n\n` +
-            `⏳ _សារនេះនឹងត្រូវលុបចេញដោយស្វ័យប្រវត្តិក្នុងរយៈពេល ៦០ វិនាទី..._`,
+          text: `⚠️ *File វីដេអូនេះមានទំហំធំ (${mb} MB)*\n\n` +
+            `Telegram Bot API កំណត់ការទាញយកត្រឹមតែ *20 MB* ចុះក្រោមប៉ុណ្ណោះ។\n\n` +
+            `🚀 *ប្រព័ន្ធ Magic Auto-Upload ត្រៀមរួចជាស្រេច:*\n` +
+            `• ចំណងជើង: «*${videoTitle}*» (Auto-filled)\n` +
+            `• សិទ្ធិ Admin: Auto-Login (មិនបាច់វាយលេខសម្ងាត់)\n` +
+            `• គាំទ្រទំហំវីដេអូ: រហូតដល់ *500 MB+* ផ្ទាល់ទៅកាន់ Cloudflare R2!\n\n` +
+            `👉 *សូមចុចប៊ូតុងខាងក្រោមដើម្បី Auto-Upload ភ្លាមៗ:*`,
         });
         if (sentTooBig?.result?.message_id) {
           setTimeout(async () => {
             await safeDelete(sentTooBig.result.message_id);
-          }, 60000);
+          }, 120000);
         }
         return;
       }
@@ -531,25 +589,32 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
         await safeDelete(msg.message_id);
         await safeDelete(progressMsg?.result?.message_id);
 
-        if (uploadErr.message === 'FILE_TOO_BIG') {
+        if (uploadErr.message === 'FILE_TOO_BIG' || uploadErr.message?.toLowerCase().includes('too big')) {
+          const { magicUrl, title: videoTitle } = await generateMagicUploadUrl(msg.caption, videoObj.file_name);
+
           const sentErr = await callTelegram('sendMessage', {
             chat_id: chatId,
             parse_mode: 'Markdown',
             disable_web_page_preview: true,
             reply_markup: {
               inline_keyboard: [
-                [{ text: '📤 ទៅកាន់ទំព័រ Upload លើ HappyHub', url: 'https://happy-hub-1tzq.onrender.com/upload' }],
+                [{ text: '⚡ បើក Auto-Upload ក្នុង Telegram', web_app: { url: magicUrl } }],
+                [{ text: '🌐 បើកលើ Browser (Chrome/Safari)', url: magicUrl }],
                 [{ text: '🗑️ លុបសារនេះចេញ (Delete)', callback_data: 'del_self' }],
               ],
             },
             text: `⚠️ *File វីដេអូនេះមានទំហំធំជាង 20 MB*\n\n` +
               `Telegram Bot API មិនអនុញ្ញាតឱ្យ Bot ទាញយក File ធំជាង 20 MB ឡើយ។\n\n` +
-              `👉 សូមចូលទៅកាន់ [ទំព័រ Upload លើ HappyHub](https://happy-hub-1tzq.onrender.com/upload) ដើម្បី Upload ដោយផ្ទាល់ (គាំទ្ររហូតដល់ 500 MB+)!`,
+              `🚀 *ប្រព័ន្ធ Magic Auto-Upload ត្រៀមរួចជាស្រេច:*\n` +
+              `• ចំណងជើង: «*${videoTitle}*» (Auto-filled)\n` +
+              `• Auto-Login ជា Admin ដោយស្វ័យប្រវត្តិ\n` +
+              `• គាំទ្រ File ធំៗរហូតដល់ *500 MB+* ផ្ទាល់ទៅកាន់ Cloudflare R2!\n\n` +
+              `👉 *ចុចប៊ូតុងខាងក្រោមដើម្បី Auto-Upload ទៅ HappyHub ភ្លាមៗ:*`,
           });
           if (sentErr?.result?.message_id) {
             setTimeout(async () => {
               await safeDelete(sentErr.result.message_id);
-            }, 60000);
+            }, 120000);
           }
         } else {
           const sentErr = await callTelegram('sendMessage', {
@@ -571,8 +636,28 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
       return;
     }
 
-    // Text message response (Commands like /start, /help, status)
+    // Text message response (Commands like /start, /help, /upload, status)
     if (msg.text && chatId) {
+      if (msg.text.startsWith('/upload')) {
+        const { magicUrl } = await generateMagicUploadUrl();
+        await callTelegram('sendMessage', {
+          chat_id: chatId,
+          parse_mode: 'Markdown',
+          disable_web_page_preview: true,
+          reply_markup: {
+            inline_keyboard: [
+              [{ text: '⚡ បើក Auto-Upload ក្នុង Telegram', web_app: { url: magicUrl } }],
+              [{ text: '🌐 បើកលើ Browser', url: magicUrl }],
+            ],
+          },
+          text: `🚀 *ទំព័រ Upload ផ្ទាល់របស់ HappyHub (Admin Auto-Login)*\n\n` +
+            `• គាំទ្រ File វីដេអូធំៗរហូតដល់ *500 MB+*\n` +
+            `• ផ្ទុកផ្ទាល់ទៅកាន់ Cloudflare R2 លឿនបំផុត\n` +
+            `• Login ជា Admin ដោយស្វ័យប្រវត្តិមិនបាច់វាយលេខសម្ងាត់!`,
+        });
+        return;
+      }
+
       await callTelegram('sendMessage', {
         chat_id: chatId,
         parse_mode: 'Markdown',
@@ -580,7 +665,8 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
           `🤖 *របៀប Upload វីដេអូទៅ HappyHub:*\n` +
           `• ផ្ញើ File វីដេអូ (.mp4, .mov) មកកាន់ Bot នេះដោយផ្ទាល់\n` +
           `• អ្នកអាចសរសេរ Caption ភ្ជាប់ដើម្បីដាក់ចំណងជើង និង Tag (ឧទាហរណ៍៖ \`វីដេអូថ្មី #khmer #hd\`)\n` +
-          `• Bot នឹងធ្វើការ Auto-Upload និងផ្ញើតំណភ្ជាប់ Watch Page ត្រឡប់មកវិញភ្លាមៗ!\n\n` +
+          `• បើ File ធំជាង 20MB ប្រព័ន្ធនឹងផ្តល់ Magic Link ដើម្បី Auto-Upload ភ្លាមៗ (ដល់ 500MB+)\n` +
+          `• វាយពាក្យ \`/upload\` ដើម្បីបើកទំព័រ Upload ដោយស្វ័យប្រវត្តិ\n\n` +
           `⚡ *ប្រព័ន្ធដំណើរការ 24/7 នៅលើ Render Cloud*`,
       });
     }

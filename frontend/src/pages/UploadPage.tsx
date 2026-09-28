@@ -27,7 +27,7 @@ function fileError(file: File): string | null {
 }
 
 export function UploadPage() {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
 
@@ -45,10 +45,45 @@ export function UploadPage() {
   const [statusText, setStatusText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [isTelegramAuto, setIsTelegramAuto] = useState(false);
+  const [autoStarting, setAutoStarting] = useState(false);
 
   const abortRef = useRef<AbortController | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const thumbInputRef = useRef<HTMLInputElement | null>(null);
+  const autoInputTriggered = useRef(false);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const urlTitle = params.get('title');
+    const urlTags = params.get('tags');
+    const urlDesc = params.get('desc') || params.get('description');
+    const urlAuto = params.get('auto') === 'true';
+
+    if (urlTitle) setTitle(urlTitle);
+    if (urlTags) setTagsInput(urlTags);
+    if (urlDesc) setDescription(urlDesc);
+    if (urlAuto) {
+      setIsTelegramAuto(true);
+      if (!autoInputTriggered.current) {
+        autoInputTriggered.current = true;
+        const timer = setTimeout(() => {
+          inputRef.current?.click();
+        }, 500);
+        return () => clearTimeout(timer);
+      }
+    }
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="mx-auto max-w-lg py-24 px-4 text-center">
+        <Spinner className="mx-auto mb-4 h-8 w-8 text-brand-500" />
+        <h2 className="text-lg font-bold text-zinc-900 dark:text-white">កំពុងផ្ទៀងផ្ទាត់ Admin Access...</h2>
+        <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">សូមរង់ចាំបន្តិច ប្រព័ន្ធកំពុងរៀបចំទិន្នន័យ Auto-Upload</p>
+      </div>
+    );
+  }
 
   if (user?.role !== 'ADMIN') {
     return (
@@ -210,6 +245,16 @@ export function UploadPage() {
     setPhase('select');
   };
 
+  useEffect(() => {
+    if (isTelegramAuto && file && previewUrl && phase === 'details' && !submitting && !autoStarting) {
+      setAutoStarting(true);
+      const timer = setTimeout(() => {
+        post();
+      }, 700);
+      return () => clearTimeout(timer);
+    }
+  }, [isTelegramAuto, file, previewUrl, phase, submitting, autoStarting]);
+
   if (!user) return null;
 
   return (
@@ -218,6 +263,22 @@ export function UploadPage() {
       <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
         Upload a video directly to our storage. MP4, WebM, or MOV.
       </p>
+
+      {isTelegramAuto && (
+        <div className="mt-4 mb-2 flex items-center gap-3 rounded-2xl border border-brand-500/30 bg-brand-500/10 p-4 text-brand-600 dark:text-brand-400">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-500/20 text-xl font-bold">
+            ⚡
+          </div>
+          <div>
+            <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+              របៀប Telegram Auto-Upload សកម្ម (Admin Verified)
+            </h3>
+            <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">
+              ចំណងជើង និង Tags ត្រូវបានភ្ជាប់ពី Telegram រួចជាស្រេច។ ពេលជ្រើសរើស File វីដេអូរួច ប្រព័ន្ធនឹង Auto-Upload ឡើង R2 ភ្លាមៗ!
+            </p>
+          </div>
+        </div>
+      )}
 
       {phase === 'select' && (
         <div
