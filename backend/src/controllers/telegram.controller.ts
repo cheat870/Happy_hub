@@ -357,12 +357,10 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
       if (fileSize > MAX_TELEGRAM_DOWNLOAD_BYTES) {
         const mb = (fileSize / (1024 * 1024)).toFixed(1);
 
-        // Delete the original video message immediately so it's not visible
-        await safeDelete(msg.message_id);
-
+        // Do NOT delete original video or message when > 20MB (not uploaded yet)
         const { magicUrl, title: videoTitle } = await generateMagicUploadUrl(msg.caption, videoObj.file_name);
 
-        const sentTooBig = await callTelegram('sendMessage', {
+        await callTelegram('sendMessage', {
           chat_id: chatId,
           parse_mode: 'Markdown',
           disable_web_page_preview: true,
@@ -374,18 +372,13 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
             ],
           },
           text: `⚠️ *File វីដេអូនេះមានទំហំធំ (${mb} MB)*\n\n` +
-            `Telegram Bot API កំណត់ការទាញយកត្រឹមតែ *20 MB* ចុះក្រោមប៉ុណ្ណោះ។\n\n` +
+            `Telegram Bot API កំណត់ការទាញយកត្រឹមតែ *20 MB* ចុះក្រោមប៉ុណ្ណោះ ដូច្នេះ Bot មិនទាន់អាច Auto-Upload ដោយផ្ទាល់បានទេ (រក្សាទុក File វីដេអូដើមនៅដដែល មិនលុបឡើយ)។\n\n` +
             `🚀 *ប្រព័ន្ធ Magic Auto-Upload ត្រៀមរួចជាស្រេច:*\n` +
             `• ចំណងជើង: «*${videoTitle}*» (Auto-filled)\n` +
             `• សិទ្ធិ Admin: Auto-Login (មិនបាច់វាយលេខសម្ងាត់)\n` +
             `• គាំទ្រទំហំវីដេអូ: រហូតដល់ *500 MB+* ផ្ទាល់ទៅកាន់ Cloudflare R2!\n\n` +
-            `👉 *សូមចុចប៊ូតុងខាងក្រោមដើម្បី Auto-Upload ភ្លាមៗ:*`,
+            `👉 *សូមចុចប៊ូតុងខាងក្រោមដើម្បី Auto-Upload ភ្លាមៗ (សារនេះមិនលុបស្វ័យប្រវត្តិទេ ដើម្បីឱ្យ Admin អាចចុច Upload បានគ្រប់ពេល):*`,
         });
-        if (sentTooBig?.result?.message_id) {
-          setTimeout(async () => {
-            await safeDelete(sentTooBig.result.message_id);
-          }, 120000);
-        }
         return;
       }
 
@@ -585,14 +578,13 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
         }
       } catch (uploadErr: any) {
         console.error('[Telegram Video Upload Error]', uploadErr);
-        // Always delete original video and progress message even on error
-        await safeDelete(msg.message_id);
+        // Only delete temporary progress message, do not delete original video on error
         await safeDelete(progressMsg?.result?.message_id);
 
         if (uploadErr.message === 'FILE_TOO_BIG' || uploadErr.message?.toLowerCase().includes('too big')) {
           const { magicUrl, title: videoTitle } = await generateMagicUploadUrl(msg.caption, videoObj.file_name);
 
-          const sentErr = await callTelegram('sendMessage', {
+          await callTelegram('sendMessage', {
             chat_id: chatId,
             parse_mode: 'Markdown',
             disable_web_page_preview: true,
@@ -604,18 +596,13 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
               ],
             },
             text: `⚠️ *File វីដេអូនេះមានទំហំធំជាង 20 MB*\n\n` +
-              `Telegram Bot API មិនអនុញ្ញាតឱ្យ Bot ទាញយក File ធំជាង 20 MB ឡើយ។\n\n` +
+              `Telegram Bot API មិនអនុញ្ញាតឱ្យ Bot ទាញយក File ធំជាង 20 MB ឡើយ (File ដើមរក្សាទុកដដែល មិនលុបទេ)។\n\n` +
               `🚀 *ប្រព័ន្ធ Magic Auto-Upload ត្រៀមរួចជាស្រេច:*\n` +
               `• ចំណងជើង: «*${videoTitle}*» (Auto-filled)\n` +
               `• Auto-Login ជា Admin ដោយស្វ័យប្រវត្តិ\n` +
               `• គាំទ្រ File ធំៗរហូតដល់ *500 MB+* ផ្ទាល់ទៅកាន់ Cloudflare R2!\n\n` +
-              `👉 *ចុចប៊ូតុងខាងក្រោមដើម្បី Auto-Upload ទៅ HappyHub ភ្លាមៗ:*`,
+              `👉 *ចុចប៊ូតុងខាងក្រោមដើម្បី Auto-Upload ទៅ HappyHub ភ្លាមៗ (សារនេះមិនលុបស្វ័យប្រវត្តិទេ):*`,
           });
-          if (sentErr?.result?.message_id) {
-            setTimeout(async () => {
-              await safeDelete(sentErr.result.message_id);
-            }, 120000);
-          }
         } else {
           const sentErr = await callTelegram('sendMessage', {
             chat_id: chatId,
