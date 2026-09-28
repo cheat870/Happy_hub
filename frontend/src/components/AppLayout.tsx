@@ -498,6 +498,13 @@ export function AppLayout(): ReactNode {
   const isAuthRoute = ['/login', '/register', '/forgot-password', '/reset-password'].includes(location.pathname);
   const isVipExpiredBan = Boolean(user && user.banned && user.role !== 'ADMIN');
 
+  // Listen for open-vip-modal event from anywhere in the app
+  useEffect(() => {
+    const handleOpenVip = () => setVipModalOpen(true);
+    window.addEventListener('open-vip-modal', handleOpenVip);
+    return () => window.removeEventListener('open-vip-modal', handleOpenVip);
+  }, []);
+
   // Background polling to catch live Admin VIP approval while browsing
   useEffect(() => {
     if (!user || user.isVip) return;
@@ -540,7 +547,7 @@ export function AppLayout(): ReactNode {
           </Link>
           <SearchBar />
           <div className="ml-auto flex shrink-0 items-center gap-1.5">
-            {/* VIP Club Button with Live Countdown */}
+            {/* VIP Club Button with Live Countdown & Flash Sale Badge */}
             {(() => {
               const isAdmin = user?.role === 'ADMIN';
               const vipCountdown = isVip && !isAdmin ? getVipRemainingTime(user?.vipExpiresAt) : null;
@@ -557,6 +564,9 @@ export function AppLayout(): ReactNode {
                 >
                   <span>👑</span>
                   <span>VIP</span>
+                  <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[9px] font-black text-white animate-pulse">
+                    ⚡ $1
+                  </span>
                   {vipCountdown && (
                     <span className="rounded-full bg-black/20 px-1.5 py-0.5 text-[10px] font-black text-black">
                       {vipCountdown.badgeText}

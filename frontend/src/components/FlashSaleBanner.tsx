@@ -6,7 +6,7 @@ interface FlashSaleBannerProps {
 }
 
 export function FlashSaleBanner({ onOpenVipModal }: FlashSaleBannerProps) {
-  const { isVip } = useAuth();
+  const { user, isVip } = useAuth();
   const [closed, setClosed] = useState(() => {
     return sessionStorage.getItem('hh_flash_sale_dismissed') === 'true';
   });
@@ -19,14 +19,14 @@ export function FlashSaleBanner({ onOpenVipModal }: FlashSaleBannerProps) {
   });
 
   useEffect(() => {
-    // Generate or retrieve persistent end time for the flash sale (expires at midnight or +6h)
+    // Generate or retrieve persistent end time for the flash sale (expires in 2h 45m)
     const storageKey = 'hh_flash_sale_target';
     let target = parseInt(localStorage.getItem(storageKey) || '0', 10);
     const now = Date.now();
 
     if (!target || target < now) {
-      // Set to 6 hours from now
-      target = now + 6 * 60 * 60 * 1000 + 15 * 60 * 1000;
+      // Set to 2 hours 45 mins from now
+      target = now + 2 * 60 * 60 * 1000 + 45 * 60 * 1000;
       localStorage.setItem(storageKey, String(target));
     }
 
@@ -34,7 +34,7 @@ export function FlashSaleBanner({ onOpenVipModal }: FlashSaleBannerProps) {
       const remaining = Math.max(0, target - Date.now());
       if (remaining <= 0) {
         // Reset a new flash sale target
-        const newTarget = Date.now() + 6 * 60 * 60 * 1000;
+        const newTarget = Date.now() + 2 * 60 * 60 * 1000 + 45 * 60 * 1000;
         localStorage.setItem(storageKey, String(newTarget));
         return;
       }
@@ -50,7 +50,11 @@ export function FlashSaleBanner({ onOpenVipModal }: FlashSaleBannerProps) {
     return () => clearInterval(interval);
   }, []);
 
-  if (closed || isVip) return null;
+  const isAdmin = user?.role === 'ADMIN';
+
+  // Do not hide for VIP users (VIP users can extend their plan for $1)
+  // Admin should always see it so they can verify the promotion
+  if (closed && !isAdmin) return null;
 
   const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -71,7 +75,7 @@ export function FlashSaleBanner({ onOpenVipModal }: FlashSaleBannerProps) {
               Flash Sale
             </span>
             <span className="font-bold text-white truncate">
-              ប្រូម៉ូសិនពិសេស VIP: $1 = 20 ថ្ងៃ (ថែម 5 ថ្ងៃឥតគិតថ្លៃ!)
+              ប្រូម៉ូសិនចុងសប្ដាហ៍ VIP: $1 = 20 ថ្ងៃ (ថែម 5 ថ្ងៃឥតគិតថ្លៃ!)
             </span>
             <span className="hidden sm:inline text-amber-200 font-medium">•</span>
             <span className="text-amber-100 font-mono font-bold flex items-center gap-1">
@@ -89,7 +93,7 @@ export function FlashSaleBanner({ onOpenVipModal }: FlashSaleBannerProps) {
             onClick={onOpenVipModal}
             className="rounded-lg bg-white px-3 py-1 text-xs font-black text-rose-600 shadow-sm transition hover:bg-amber-100 active:scale-95 whitespace-nowrap"
           >
-            👑 ដំឡើងឥឡូវ ($1)
+            {isVip ? '👑 បន្ត VIP ត្រឹម $1' : '👑 ដំឡើងឥឡូវ ($1)'}
           </button>
           <button
             type="button"
