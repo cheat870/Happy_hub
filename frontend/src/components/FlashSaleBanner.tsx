@@ -7,9 +7,7 @@ interface FlashSaleBannerProps {
 
 export function FlashSaleBanner({ onOpenVipModal }: FlashSaleBannerProps) {
   const { user, isVip } = useAuth();
-  const [closed, setClosed] = useState(() => {
-    return sessionStorage.getItem('hh_flash_sale_dismissed') === 'true';
-  });
+  const [closed, setClosed] = useState(false);
 
   // Rolling 24-hour flash sale countdown
   const [timeLeft, setTimeLeft] = useState<{ hours: number; minutes: number; seconds: number }>({
@@ -50,17 +48,12 @@ export function FlashSaleBanner({ onOpenVipModal }: FlashSaleBannerProps) {
     return () => clearInterval(interval);
   }, []);
 
-  const isAdmin = user?.role === 'ADMIN';
-
-  // Do not hide for VIP users (VIP users can extend their plan for $1)
-  // Admin should always see it so they can verify the promotion
-  if (closed && !isAdmin) return null;
+  if (closed) return null;
 
   const pad = (n: number) => String(n).padStart(2, '0');
 
   const handleDismiss = () => {
     setClosed(true);
-    sessionStorage.setItem('hh_flash_sale_dismissed', 'true');
   };
 
   return (
