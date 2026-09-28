@@ -65,6 +65,21 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
       return;
     }
 
+    // Instant delete message button
+    if (data === 'del_self') {
+      await callTelegram('answerCallbackQuery', {
+        callback_query_id: cb.id,
+        text: '🗑️ បានលុបសាររួចរាល់',
+      });
+      if (cb.message) {
+        await callTelegram('deleteMessage', {
+          chat_id: cb.message.chat.id,
+          message_id: cb.message.message_id,
+        });
+      }
+      return;
+    }
+
     if (!data.startsWith('vip_approve:') && !data.startsWith('vip_reject:')) {
       return;
     }
@@ -291,16 +306,28 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
         // Delete the original video message immediately so it's not visible
         await safeDelete(msg.message_id);
 
-        await callTelegram('sendMessage', {
+        const sentTooBig = await callTelegram('sendMessage', {
           chat_id: chatId,
           parse_mode: 'Markdown',
+          disable_web_page_preview: true,
+          reply_markup: {
+            inline_keyboard: [
+              [{ text: '📤 ទៅកាន់ទំព័រ Upload លើ HappyHub', url: 'https://happy-hub-1tzq.onrender.com/upload' }],
+              [{ text: '🗑️ លុបសារនេះចេញ (Delete)', callback_data: 'del_self' }],
+            ],
+          },
           text: `⚠️ *File វីដេអូនេះមានទំហំធំពេក (${mb} MB)*\n\n` +
             `Telegram Bot API អនុញ្ញាតឱ្យ Bot ទាញយក File បានត្រឹមតែ *20 MB* ចុះក្រោមប៉ុណ្ណោះ។\n\n` +
             `💡 *ដំណោះស្រាយដើម្បី Upload វីដេអូធំៗ (ដល់ 500MB+):*\n` +
             `👉 ចូលទៅកាន់ [ទំព័រ Upload លើ HappyHub](https://happy-hub-1tzq.onrender.com/upload)\n` +
             `Admin អាចជ្រើសរើស File វីដេអូពីទូរស័ព្ទ ឬកុំព្យូទ័រផ្ទាល់ Upload ចូល HappyHub ដោយផ្ទាល់លឿនបំផុត!\n\n` +
-            `🗑️ *សុវត្ថិភាព:* File វីដេអូដើមត្រូវបានលុបចេញពី Telegram រួចរាល់។`,
+            `⏳ _សារនេះនឹងត្រូវលុបចេញដោយស្វ័យប្រវត្តិក្នុងរយៈពេល ៦០ វិនាទី..._`,
         });
+        if (sentTooBig?.result?.message_id) {
+          setTimeout(async () => {
+            await safeDelete(sentTooBig.result.message_id);
+          }, 60000);
+        }
         return;
       }
 
@@ -354,12 +381,12 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
         if (title.length > 100) title = title.substring(0, 97) + '...';
 
         // Anti-Duplicate Check: Prevent uploading the exact same video twice
-        if (videoObj.file_size && videoObj.duration) {
+        if (videoObj.file_size) {
           const existingVideo = await prisma.video.findFirst({
             where: {
               userId: adminUser.id,
               fileSize: BigInt(videoObj.file_size),
-              duration: videoObj.duration,
+              ...(videoObj.duration ? { duration: videoObj.duration } : {}),
             },
           });
 
@@ -369,17 +396,30 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
 
             const existingWatchUrl = `https://happy-hub-1tzq.onrender.com/watch/${existingVideo.id}`;
 
-            await callTelegram('sendMessage', {
+            const sentDup = await callTelegram('sendMessage', {
               chat_id: chatId,
               parse_mode: 'Markdown',
+              disable_web_page_preview: true,
+              reply_markup: {
+                inline_keyboard: [
+                  [{ text: '📺 មើលវីដេអូនៅលើ HappyHub', url: existingWatchUrl }],
+                  [{ text: '🗑️ លុបសារនេះចេញ (Delete)', callback_data: 'del_self' }],
+                ],
+              },
               text: `⚠️ *វីដេអូនេះធ្លាប់បាន Upload រួចហើយនៅលើ HappyHub!* 👑\n\n` +
                 `🎬 *ចំណងជើង:* ${existingVideo.title}\n` +
                 `⏱️ *រយៈពេល:* ${existingVideo.duration || 0} វិនាទី\n` +
                 `ℹ️ ប្រព័ន្ធមិនអនុញ្ញាតឱ្យ Upload វីដេអូដដែលៗស្ទួនគ្នា ២ ដងឡើយ។\n\n` +
                 `📺 *តំណភ្ជាប់ទស្សនាដែលមានស្រាប់:* [ចុចមើលវីដេអូនៅលើ HappyHub](${existingWatchUrl})\n` +
                 `🔗 \`${existingWatchUrl}\`\n\n` +
-                `🗑️ *សុវត្ថិភាព:* File វីដេអូត្រូវបានលុបចេញពី Telegram រួចរាល់។`,
+                `⏳ _សារនេះនឹងត្រូវលុបចេញដោយស្វ័យប្រវត្តិក្នុ​ងរយៈពេល ៦០ វិនាទី..._`,
             });
+
+            if (sentDup?.result?.message_id) {
+              setTimeout(async () => {
+                await safeDelete(sentDup.result.message_id);
+              }, 60000);
+            }
             return;
           }
         }
@@ -460,17 +500,31 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
         // 2. Delete temporary progress message
         await safeDelete(progressMsg?.result?.message_id);
 
-        await callTelegram('sendMessage', {
+        const sentSuccess = await callTelegram('sendMessage', {
           chat_id: chatId,
           parse_mode: 'Markdown',
+          disable_web_page_preview: true,
+          reply_markup: {
+            inline_keyboard: [
+              [{ text: '📺 មើលវីដេអូនៅលើ HappyHub', url: watchUrl }],
+              [{ text: '🗑️ លុបសារនេះចេញ (Delete)', callback_data: 'del_self' }],
+            ],
+          },
           text: `🎉 *វីដេអូត្រូវបានបង្ហោះជោគជ័យទៅកាន់ HappyHub!* 👑\n\n` +
             `🎬 *ចំណងជើង:* ${title}\n` +
             `⏱️ *រយៈពេល:* ${newVideo.duration || 0} វិនាទី\n` +
             `💎 *ប្រភេទ:* VIP Exclusive 1080p\n` +
-            `🗑️ *សុវត្ថិភាព:* បានលុប File វីដេអូដើមចេញពី Telegram រួចរាល់!\n\n` +
+            `🔒 *សុវត្ថិភាព:* Link Preview ត្រូវបានបិទ (គ្មានរូបភាព Thumbnail បង្ហាញក្នុង Telegram ទេ)\n\n` +
             `📺 *តំណភ្ជាប់ទស្សនា:* [ចុចមើលវីដេអូនៅលើ HappyHub](${watchUrl})\n` +
-            `🔗 \`${watchUrl}\``,
+            `🔗 \`${watchUrl}\`\n\n` +
+            `⏳ _សារនេះនឹងត្រូវលុបចេញដោយស្វ័យប្រវត្តិក្នុងរយៈពេល ៦០ វិនាទី (ឬចុចប៊ូតុងខាងក្រោមដើម្បីលុបភ្លាមៗ)_`,
         });
+
+        if (sentSuccess?.result?.message_id) {
+          setTimeout(async () => {
+            await safeDelete(sentSuccess.result.message_id);
+          }, 60000);
+        }
       } catch (uploadErr: any) {
         console.error('[Telegram Video Upload Error]', uploadErr);
         // Always delete original video and progress message even on error
@@ -478,18 +532,40 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
         await safeDelete(progressMsg?.result?.message_id);
 
         if (uploadErr.message === 'FILE_TOO_BIG') {
-          await callTelegram('sendMessage', {
+          const sentErr = await callTelegram('sendMessage', {
             chat_id: chatId,
             parse_mode: 'Markdown',
+            disable_web_page_preview: true,
+            reply_markup: {
+              inline_keyboard: [
+                [{ text: '📤 ទៅកាន់ទំព័រ Upload លើ HappyHub', url: 'https://happy-hub-1tzq.onrender.com/upload' }],
+                [{ text: '🗑️ លុបសារនេះចេញ (Delete)', callback_data: 'del_self' }],
+              ],
+            },
             text: `⚠️ *File វីដេអូនេះមានទំហំធំជាង 20 MB*\n\n` +
               `Telegram Bot API មិនអនុញ្ញាតឱ្យ Bot ទាញយក File ធំជាង 20 MB ឡើយ។\n\n` +
               `👉 សូមចូលទៅកាន់ [ទំព័រ Upload លើ HappyHub](https://happy-hub-1tzq.onrender.com/upload) ដើម្បី Upload ដោយផ្ទាល់ (គាំទ្ររហូតដល់ 500 MB+)!`,
           });
+          if (sentErr?.result?.message_id) {
+            setTimeout(async () => {
+              await safeDelete(sentErr.result.message_id);
+            }, 60000);
+          }
         } else {
-          await callTelegram('sendMessage', {
+          const sentErr = await callTelegram('sendMessage', {
             chat_id: chatId,
+            reply_markup: {
+              inline_keyboard: [
+                [{ text: '🗑️ លុបសារនេះចេញ (Delete)', callback_data: 'del_self' }],
+              ],
+            },
             text: `❌ បរាជ័យក្នុងការ Upload វីដេអូ: ${uploadErr.message || 'Unknown error'}\n\n💡 ព័ត៌មានជំនួយ: Admin អាច Upload វីដេអូធំៗដោយផ្ទាល់នៅលើ HappyHub: https://happy-hub-1tzq.onrender.com/upload`,
           });
+          if (sentErr?.result?.message_id) {
+            setTimeout(async () => {
+              await safeDelete(sentErr.result.message_id);
+            }, 60000);
+          }
         }
       }
       return;
