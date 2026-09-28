@@ -97,7 +97,8 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'PLAN_2M' }: VipModalP
     PLANS[1];
 
   useEffect(() => {
-    if (isOpen && user) {
+    if (isOpen) {
+      setSelectedPlan(defaultPlan);
       setError(null);
       setSuccessMsg(null);
       setReceiptFile(null);
@@ -106,12 +107,14 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'PLAN_2M' }: VipModalP
       setTelegramContact('');
       setApprovalStatus('IDLE');
       setSubmittedOrderId(null);
-      api
-        .get<VipStatusResponse>('/vip/status')
-        .then((res) => setVipStatus(res.data))
-        .catch(() => {});
+      if (user) {
+        api
+          .get<VipStatusResponse>('/vip/status')
+          .then((res) => setVipStatus(res.data))
+          .catch(() => {});
+      }
     }
-  }, [isOpen, user]);
+  }, [isOpen, defaultPlan, user]);
 
   // Real-time polling when waiting for Admin Telegram approval
   useEffect(() => {

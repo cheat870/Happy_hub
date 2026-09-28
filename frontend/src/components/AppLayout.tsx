@@ -9,6 +9,7 @@ import { VipModal } from './VipModal';
 import { FlashSaleBanner } from './FlashSaleBanner';
 import { isOwnerSocheat } from './ProtectedRoute';
 import { getVipRemainingTime } from '../utils/format';
+import type { VipPlanKey } from '../types';
 
 function useUnreadCount(enabled: boolean) {
   const [unread, setUnread] = useState(0);
@@ -495,12 +496,22 @@ export function AppLayout(): ReactNode {
   const location = useLocation();
   const unread = useUnreadCount(Boolean(user));
   const [vipModalOpen, setVipModalOpen] = useState(false);
+  const [vipModalPlan, setVipModalPlan] = useState<VipPlanKey>('PLAN_15D');
   const isAuthRoute = ['/login', '/register', '/forgot-password', '/reset-password'].includes(location.pathname);
   const isVipExpiredBan = Boolean(user && user.banned && user.role !== 'ADMIN');
+  const isHomePage = location.pathname === '/';
 
   // Listen for open-vip-modal event from anywhere in the app
   useEffect(() => {
-    const handleOpenVip = () => setVipModalOpen(true);
+    const handleOpenVip = (e: Event) => {
+      const customEvent = e as CustomEvent<{ plan?: VipPlanKey }>;
+      if (customEvent.detail?.plan) {
+        setVipModalPlan(customEvent.detail.plan);
+      } else {
+        setVipModalPlan('PLAN_15D');
+      }
+      setVipModalOpen(true);
+    };
     window.addEventListener('open-vip-modal', handleOpenVip);
     return () => window.removeEventListener('open-vip-modal', handleOpenVip);
   }, []);
@@ -539,7 +550,14 @@ export function AppLayout(): ReactNode {
   return (
     <div className="min-h-screen bg-pink-50 dark:bg-pink-950">
       <div className="sticky top-0 z-40">
-        <FlashSaleBanner onOpenVipModal={() => setVipModalOpen(true)} />
+        {!isHomePage && (
+          <FlashSaleBanner
+            onOpenVipModal={() => {
+              setVipModalPlan('PLAN_15D');
+              setVipModalOpen(true);
+            }}
+          />
+        )}
         <header className="border-b border-pink-200 bg-pink-50/95 backdrop-blur dark:border-pink-900 dark:bg-pink-950/95">
           <div className="mx-auto flex h-14 max-w-[1600px] items-center gap-3 px-4">
           <Link to="/" className="flex shrink-0 items-center gap-2">
@@ -555,7 +573,10 @@ export function AppLayout(): ReactNode {
               return (
                 <button
                   type="button"
-                  onClick={() => setVipModalOpen(true)}
+                  onClick={() => {
+                    setVipModalPlan('PLAN_15D');
+                    setVipModalOpen(true);
+                  }}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-black shadow-md transition ${
                     isVip
                       ? 'bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 text-black hover:scale-105 active:scale-95 ring-2 ring-amber-400/40'
@@ -633,7 +654,12 @@ export function AppLayout(): ReactNode {
 
       <div className="mx-auto flex max-w-[1600px]">
         <aside className="sticky top-14 hidden h-[calc(100vh-3.5rem)] w-56 shrink-0 overflow-y-auto p-3 sm:block">
-          <SideNav onOpenVipModal={() => setVipModalOpen(true)} />
+          <SideNav
+            onOpenVipModal={() => {
+              setVipModalPlan('PLAN_15D');
+              setVipModalOpen(true);
+            }}
+          />
         </aside>
         <main className="min-w-0 flex-1 px-4 pb-24 pt-4 sm:pb-10">
           <Outlet />
@@ -643,7 +669,7 @@ export function AppLayout(): ReactNode {
       <BottomNav />
 
       {/* Global VIP Upgrade Modal */}
-      <VipModal isOpen={vipModalOpen} onClose={() => setVipModalOpen(false)} />
+      <VipModal isOpen={vipModalOpen} onClose={() => setVipModalOpen(false)} defaultPlan={vipModalPlan} />
 
       {/* Account Locked (VIP Expired) Full-Screen Blocker */}
       {isVipExpiredBan && (
