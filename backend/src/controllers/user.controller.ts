@@ -8,6 +8,7 @@ import { optionalAuth, requireAuth } from '../middleware/auth';
 import { validateBody } from '../middleware/validate';
 import { notify } from '../services/notification.service';
 import { keyFromPublicUrl, publicUrlFor } from '../config/r2';
+import { hashPassword } from '../utils/password';
 
 export const getProfile = [
   optionalAuth,
@@ -66,6 +67,8 @@ const updateProfileSchema = z.object({
     .max(20)
     .regex(/^[a-zA-Z0-9_]+$/, 'Username can only contain letters, numbers and underscores')
     .optional(),
+  email: z.string().email('Invalid email address').optional(),
+  password: z.string().min(6, 'Password must be at least 6 characters').max(100).optional(),
   bio: z.string().max(300).optional(),
   avatarUrl: z.string().url().max(1000).optional(),
 });
@@ -74,7 +77,7 @@ export const updateProfile = [
   requireAuth,
   validateBody(updateProfileSchema),
   asyncHandler(async (req: Request, res: Response) => {
-    const { name, username, bio, avatarUrl } = req.body as z.infer<typeof updateProfileSchema>;
+    const { name, username, email, password, bio, avatarUrl } = req.body as z.infer<typeof updateProfileSchema>;
     const data: Record<string, unknown> = {};
     if (name !== undefined) data.name = name;
     if (bio !== undefined) data.bio = bio;
@@ -82,6 +85,17 @@ export const updateProfile = [
       const taken = await prisma.user.findUnique({ where: { username: username.toLowerCase() } });
       if (taken && taken.id !== req.user!.id) throw new ApiError(409, 'Username is already taken');
       data.username = username.toLowerCase();
+    }
+    if (email !== undefined && email.trim() !== '') {
+      const normalizedEmail = email.trim().toLowerCase();
+      const emailTaken = await prisma.user.findUnique({ where: { email: normalizedEmail } });
+      if (emailTaken && emailTaken.id !== req.user!.id) {
+        throw new ApiError(409, 'Email is already used by another account');
+      }
+      data.email = normalizedEmail;
+    }
+    if (password !== undefined && password.trim() !== '') {
+      data.passwordHash = await hashPassword(password.trim());
     }
     if (avatarUrl !== undefined) {
       // Only accept avatars that were uploaded to our own bucket via the presigned flow.

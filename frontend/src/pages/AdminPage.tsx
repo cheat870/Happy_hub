@@ -234,6 +234,22 @@ export function AdminPage() {
     });
   };
 
+  const handleResetUserPassword = (u: AdminUser) => {
+    const defaultPw = '12345678';
+    const pw = window.prompt(`បញ្ចូល Password ថ្មីសម្រាប់ @${u.username} (ទុកទទេ = ${defaultPw}):`, defaultPw);
+    if (pw === null) return;
+    const finalPw = pw.trim() || defaultPw;
+    if (finalPw.length < 6) {
+      toast('Password ត្រូវមានយ៉ាងតិច ៦ ខ្ទង់!', 'error');
+      return;
+    }
+    api.post(`/admin/users/${u.id}/reset-password`, { newPassword: finalPw })
+      .then((res: any) => {
+        toast(res.data.message || `Password បានកំណត់ជា: ${finalPw}`, 'success');
+      })
+      .catch((err) => toast(errMessage(err, 'Failed to reset password'), 'error'));
+  };
+
   const deleteUser = (u: AdminUser) => {
     if (u.id === me?.id) return;
     setConfirm({
@@ -748,6 +764,14 @@ export function AdminPage() {
                             title="Manage VIP duration"
                           >
                             {u.isVip ? '👑 VIP' : '+ VIP'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleResetUserPassword(u)}
+                            className="rounded-lg border border-purple-300 bg-purple-50/50 px-2 py-1 text-xs font-semibold text-purple-600 hover:bg-purple-100 dark:border-purple-800 dark:bg-purple-950/30 dark:text-purple-400 transition"
+                            title="Reset password for user"
+                          >
+                            🔑 Reset PW
                           </button>
                           <button
                             type="button"

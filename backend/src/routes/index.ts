@@ -100,6 +100,7 @@ router.get('/admin/users', admin.listUsers);
 router.get('/admin/users/:id/activity', admin.getUserActivity);
 router.post('/admin/users/:id/ban', admin.setBanned);
 router.post('/admin/users/:id/vip', admin.toggleUserVip);
+router.post('/admin/users/:id/reset-password', admin.resetUserPassword);
 router.delete('/admin/users/:id', admin.deleteUser);
 router.get('/admin/videos', admin.listVideos);
 router.delete('/admin/videos/:id', admin.deleteVideo);

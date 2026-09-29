@@ -11,6 +11,7 @@ import { ApiError } from '../middleware/error';
 import { requireAuth, requireRole } from '../middleware/auth';
 import { validateBody } from '../middleware/validate';
 import { removeVideoAsAdmin } from './video.controller';
+import { hashPassword } from '../utils/password';
 
 const adminOnly = [requireAuth, requireRole('ADMIN')];
 
@@ -513,6 +514,24 @@ export const getRevenueStats = [
         createdAt: o.createdAt,
         user: o.user,
       })),
+    });
+  }),
+];
+
+export const resetUserPassword = [
+  ...adminOnly,
+  asyncHandler(async (req: Request, res: Response) => {
+    const userId = String(req.params.id);
+    const { newPassword } = req.body as { newPassword?: string };
+    const target = await prisma.user.findUnique({ where: { id: userId } });
+    if (!target) throw new ApiError(404, 'User not found');
+    const pw = newPassword && newPassword.trim().length >= 6 ? newPassword.trim() : '12345678';
+    const passwordHash = await hashPassword(pw);
+    await prisma.user.update({ where: { id: userId }, data: { passwordHash } });
+    res.json({
+      ok: true,
+      message: `Password សម្រាប់ @${target.username} ត្រូវបានកំណត់ជា: ${pw}`,
+      newPassword: pw,
     });
   }),
 ];
