@@ -28,9 +28,9 @@ const PLANS: {
     price: '$1.00',
     period: '/ 20 ថ្ងៃ',
     badge: '⚡ FLASH SALE',
-    qrThumb: '/aba_card_1usd.png',
-    qrStandee: '/aba_khqr_1usd.png',
-    downloadName: 'ABA_KHQR_1USD_SopheapSocheat.png',
+    qrThumb: '/aba_qr_1usd.png',
+    qrStandee: '/aba_qr_1usd.png',
+    downloadName: 'ABA_KHQR_1USD.png',
     desc: 'ប្រូម៉ូសិនពិសេស៖ ចំណាយត្រឹមតែ $1.00 ទទួលបាន VIP ២០ ថ្ងៃពេញ!',
   },
   {
@@ -39,9 +39,9 @@ const PLANS: {
     price: '$1.50',
     period: '/ 40 ថ្ងៃ',
     badge: '🔥 តម្លៃសមរម្យ',
-    qrThumb: '/aba_card_1_5usd.png',
-    qrStandee: '/aba_khqr_1_5usd.png',
-    downloadName: 'ABA_KHQR_1.5USD_SopheapSocheat.png',
+    qrThumb: '/aba_qr_1_5usd.png',
+    qrStandee: '/aba_qr_1_5usd.png',
+    downloadName: 'ABA_KHQR_1.5USD.png',
     desc: 'ចំណាយត្រឹមតែ $1.50 ទទួលបាន VIP រហូតដល់ ៤០ ថ្ងៃពេញ!',
   },
   {
@@ -50,9 +50,9 @@ const PLANS: {
     price: '$2.00',
     period: '/ 60 ថ្ងៃ',
     badge: 'ពេញនិយម • Popular',
-    qrThumb: '/aba_card_2usd.png',
-    qrStandee: '/aba_khqr_2usd.png',
-    downloadName: 'ABA_KHQR_2USD_SopheapSocheat.png',
+    qrThumb: '/aba_qr_2usd.png',
+    qrStandee: '/aba_qr_2usd.png',
+    downloadName: 'ABA_KHQR_2USD.png',
     desc: 'ចំណាយត្រឹមតែ $2.00 ទទួលបាន VIP ដល់ទៅ ៦០ ថ្ងៃ (២ ខែពេញ)!',
   },
   {
@@ -61,9 +61,9 @@ const PLANS: {
     price: '$3.00',
     period: '/ 80 ថ្ងៃ',
     badge: 'ចំណេញច្រើន',
-    qrThumb: '/aba_card_3usd.png',
-    qrStandee: '/aba_khqr_3usd.png',
-    downloadName: 'ABA_KHQR_3USD_SopheapSocheat.png',
+    qrThumb: '/aba_qr_3usd.png',
+    qrStandee: '/aba_qr_3usd.png',
+    downloadName: 'ABA_KHQR_3USD.png',
     desc: 'ចំណាយត្រឹមតែ $3.00 ទទួលបាន VIP រហូតដល់ ៨០ ថ្ងៃពេញ!',
   },
   {
@@ -72,9 +72,9 @@ const PLANS: {
     price: '$5.00',
     period: '/ មួយជីវិត (Lifetime)',
     badge: '👑 តម្លៃល្អបំផុត • Lifetime',
-    qrThumb: '/aba_card_5usd.png',
-    qrStandee: '/aba_khqr_5usd.png',
-    downloadName: 'ABA_KHQR_5USD_SopheapSocheat.png',
+    qrThumb: '/aba_qr_5usd.png',
+    qrStandee: '/aba_qr_5usd.png',
+    downloadName: 'ABA_KHQR_5USD.png',
     desc: 'កញ្ចប់ពិសេសបំផុត៖ ចំណាយ $5.00 ទទួលបាន VIP គ្មានដែនកំណត់ មួយជីវិត!',
   },
 ];
@@ -729,21 +729,26 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'PLAN_15D' }: VipModal
                 })}
               </div>
 
-              {/* Real Official ABA KHQR Standee Card Display for Selected Plan */}
-              <div className="max-w-[310px] mx-auto bg-neutral-900 rounded-2xl shadow-2xl p-2.5 border border-neutral-700/60 flex flex-col items-center">
-                <div className="relative w-full rounded-xl overflow-hidden shadow-lg border border-neutral-700/30 bg-white">
+              {/* Clean Square QR Code Display for Selected Plan */}
+              <div className="max-w-[280px] mx-auto bg-neutral-900 rounded-2xl shadow-2xl p-3.5 border border-neutral-700/60 flex flex-col items-center">
+                <div className="text-center mb-2.5">
+                  <div className="text-xs font-bold text-amber-400">{currentPlanConfig.title}</div>
+                  <div className="text-xl font-black text-white">{currentPlanConfig.price} <span className="text-xs font-normal text-neutral-400">USD</span></div>
+                </div>
+
+                <div className="relative p-2.5 rounded-2xl overflow-hidden shadow-xl bg-white border border-neutral-200">
                   <img
                     src={currentPlanConfig.qrStandee}
                     alt={`ABA KHQR ${currentPlanConfig.title} - ${currentPlanConfig.price}`}
-                    className="w-full h-auto max-h-[360px] object-contain mx-auto transition-transform hover:scale-[1.01]"
+                    className="w-56 h-56 object-contain mx-auto"
                   />
                 </div>
 
                 {/* Action buttons under card: Download & Instructions */}
-                <div className="w-full mt-2.5 pt-2 border-t border-neutral-800 flex items-center justify-between px-1">
+                <div className="w-full mt-3 pt-2.5 border-t border-neutral-800 flex items-center justify-between px-1">
                   <div className="text-[11px] text-neutral-400 flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                    <span className="font-semibold text-neutral-300">ABA • Wing • Bakong</span>
+                    <span className="font-semibold text-neutral-300">ស្កេនបានគ្រប់ធនាគារ</span>
                   </div>
                   <a
                     href={currentPlanConfig.qrStandee}
@@ -751,7 +756,7 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'PLAN_15D' }: VipModal
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-black rounded-lg transition shadow active:scale-95"
                   >
                     <span>📥</span>
-                    <span>Save QR ({currentPlanConfig.price})</span>
+                    <span>Save QR</span>
                   </a>
                 </div>
               </div>
