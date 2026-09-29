@@ -87,13 +87,18 @@ export function VideoCard({
           )}
         </Link>
 
-        {/* Shimmering VIP Badge on Thumbnail */}
-        {video.isVipOnly && (
+        {/* VIP / Locked Badge on Thumbnail */}
+        {video.isLocked ? (
+          <span className="pointer-events-none absolute top-2 left-2 z-10 flex items-center gap-1 rounded-full bg-black/85 backdrop-blur-sm border border-amber-400/40 text-amber-300 text-[10px] font-black px-2 py-0.5 shadow-lg">
+            <span>🔒</span>
+            <span>VIP Locked</span>
+          </span>
+        ) : video.isVipOnly ? (
           <span className="pointer-events-none absolute top-2 left-2 z-10 flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 text-black text-[10px] font-black px-2 py-0.5 shadow-lg shadow-amber-500/30">
             <span>👑</span>
             <span>VIP</span>
           </span>
-        )}
+        ) : null}
 
         {video.duration != null && video.duration > 0 && (
           <span className="pointer-events-none absolute bottom-2 right-2 rounded bg-black/75 px-1.5 py-0.5 text-xs font-medium text-white">

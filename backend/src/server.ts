@@ -122,19 +122,37 @@ async function main() {
     // Register Telegram Webhook on startup
     registerTelegramWebhook().catch((err) => console.error('[Webhook Init Error]', err));
 
-    // Active VIP auto-expiry and auto-ban checker (runs on startup, then every 60 seconds)
+    // 1. Auto-unban all users who were previously banned due to VIP expiration
+    prisma.user
+      .updateMany({
+        where: {
+          role: { not: 'ADMIN' },
+          banned: true,
+          vipExpiresAt: { not: null, lt: new Date() },
+        },
+        data: { banned: false, isVip: false },
+      })
+      .then((res) => {
+        if (res.count > 0) {
+          console.log(`[VIP Startup] Unbanned ${res.count} user(s) previously banned from VIP expiry.`);
+        }
+      })
+      .catch((err) => console.error('[VIP Startup Unban Error]', err));
+
+    // 2. Active VIP auto-expiry checker (runs on startup, then every 60 seconds)
+    // IMPORTANT: Only updates isVip: false (does NOT ban account). Videos are locked instead.
     const runVipExpiry = async () => {
       try {
         const result = await prisma.user.updateMany({
           where: {
             role: { not: 'ADMIN' },
             vipExpiresAt: { not: null, lt: new Date() },
-            OR: [{ isVip: true }, { banned: false }],
+            isVip: true,
           },
-          data: { isVip: false, banned: true },
+          data: { isVip: false },
         });
         if (result.count > 0) {
-          console.log(`[VIP Cron] Auto-expired & banned ${result.count} user(s) due to VIP expiration.`);
+          console.log(`[VIP Cron] Auto-expired ${result.count} user(s) due to VIP expiration (accounts kept active, videos locked).`);
         }
       } catch (err) {
         console.error('[VIP Cron Error]', err);

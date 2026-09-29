@@ -130,42 +130,29 @@ async function resolveUser(req: Request): Promise<User | null> {
   let user = await prisma.user.findUnique({ where: { id: payload.sub } });
   if (!user) return null;
 
-  // Auto-expire VIP and ban user if past expiry date
+  // Auto-expire VIP if past expiry date (do NOT ban account)
   if (user.role !== 'ADMIN' && user.vipExpiresAt && new Date(user.vipExpiresAt) < new Date()) {
-    if (user.isVip || !user.banned) {
+    if (user.isVip) {
       user = await prisma.user.update({
         where: { id: user.id },
-        data: { isVip: false, banned: true },
+        data: { isVip: false },
       });
-      console.log(`[VIP Expired] User ${user.username} VIP has expired, account auto-banned/locked.`);
+      console.log(`[VIP Expired] User ${user.username} VIP has expired, isVip set to false.`);
     }
   }
 
-  // Check banned status
+  // Auto-unban legacy users who were banned due to previous VIP expiry logic
+  if (user.banned && user.role !== 'ADMIN' && user.vipExpiresAt && new Date(user.vipExpiresAt) < new Date()) {
+    user = await prisma.user.update({
+      where: { id: user.id },
+      data: { banned: false, isVip: false },
+    });
+    console.log(`[VIP Auto-Unban] Unbanned user ${user.username} on auth resolve.`);
+  }
+
+  // Check banned status (only for actual admin bans)
   if (user.banned) {
-    const isVipExpiredBan = Boolean(
-      user.role !== 'ADMIN' &&
-      user.vipExpiresAt &&
-      new Date(user.vipExpiresAt) < new Date()
-    );
-
-    // If banned by admin (not VIP expiry), block completely
-    if (!isVipExpiredBan) return null;
-
-    // If banned due to VIP expiry, ONLY allow VIP renewal endpoints
-    const url = req.originalUrl || req.url || '';
-    const isAllowedVipRenewalRoute =
-      url.includes('/api/vip/') ||
-      url.includes('/api/auth/me') ||
-      url.includes('/api/auth/logout') ||
-      url.includes('/api/upload/presigned-url');
-
-    if (!isAllowedVipRenewalRoute) {
-      throw new ApiError(
-        403,
-        'គណនីរបស់អ្នកត្រូវបានបិទជាបណ្ដោះអាសន្ន ដោយសារផុតកំណត់ VIP! សូមទិញកញ្ចប់ VIP ដើម្បីបើកគណនីឡើងវិញ (Account Locked: VIP Expired. Please renew VIP to unlock.)'
-      );
-    }
+    return null;
   }
 
   // Update lastActiveAt periodically (at most once every 60 seconds)

@@ -459,8 +459,8 @@ export function CustomPlayer({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [togglePlay, seekRelative, toggleMute, toggleFullscreen]);
 
-  // VIP Locked Screen when no videoUrl / src is available
-  if (isLocked && !src) {
+  // VIP Locked Screen when video is locked (non-VIP or expired VIP)
+  if (isLocked) {
     return (
       <div className="relative aspect-video w-full rounded-2xl bg-neutral-950 overflow-hidden border border-amber-500/30 flex items-center justify-center text-center p-6 shadow-2xl">
         {poster && (
@@ -472,18 +472,18 @@ export function CustomPlayer({
         )}
         <div className="relative z-10 max-w-md mx-auto space-y-4">
           <div className="w-16 h-16 rounded-2xl bg-amber-500/20 border border-amber-400/40 text-amber-400 text-3xl flex items-center justify-center mx-auto shadow-lg shadow-amber-500/20 animate-pulse">
-            👑
+            🔒
           </div>
           <div>
             <div className="inline-block px-3 py-1 rounded-full text-xs font-black tracking-wide uppercase bg-gradient-to-r from-amber-400 to-yellow-400 text-black mb-2 shadow">
-              👑 VIP Exclusive Video
+              🔒 VIP Exclusive Video
             </div>
             <h3 className="text-xl font-bold text-white line-clamp-1">{title || 'VIP Premium Content'}</h3>
             <p className="text-xs text-amber-200/90 font-medium mt-1 leading-relaxed">
-              វីដេអូនេះសម្រាប់តែសមាជិក VIP ប៉ុណ្ណោះ!
+              វីដេអូនេះត្រូវបានចាក់សោ (Locked) សម្រាប់តែសមាជិក VIP ប៉ុណ្ណោះ!
             </p>
             <p className="text-xs text-neutral-300 mt-0.5 leading-relaxed">
-              សូមដំឡើងគណនី VIP ដើម្បីទស្សនាវីដេអូកម្រិតច្បាស់ 1080p និងដោនឡូតបានដោយសេរី។
+              សូមដំឡើង ឬបន្តសុពលភាព VIP ($1=20ថ្ងៃ) ដើម្បីទស្សនាវីដេអូពេញលេញ និងដោនឡូត 1080p ដោយសេរី។
             </p>
           </div>
           <button
@@ -491,7 +491,7 @@ export function CustomPlayer({
             onClick={onOpenVipModal}
             className="w-full py-3.5 px-6 rounded-xl font-bold text-black bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 hover:from-amber-300 hover:to-yellow-400 active:scale-[0.98] transition shadow-lg shadow-amber-500/40 flex items-center justify-center gap-2"
           >
-            <span>👑 Upgrade VIP with ABA KHQR / ដំឡើង VIP</span>
+            <span>👑 ដំឡើង ឬបន្តសុពលភាព VIP ($1=20ថ្ងៃ)</span>
             <span className="text-sm font-black">→</span>
           </button>
         </div>

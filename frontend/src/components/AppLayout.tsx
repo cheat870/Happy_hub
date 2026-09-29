@@ -498,7 +498,6 @@ export function AppLayout(): ReactNode {
   const [vipModalOpen, setVipModalOpen] = useState(false);
   const [vipModalPlan, setVipModalPlan] = useState<VipPlanKey>('PLAN_15D');
   const isAuthRoute = ['/login', '/register', '/forgot-password', '/reset-password'].includes(location.pathname);
-  const isVipExpiredBan = Boolean(user && user.banned && user.role !== 'ADMIN');
   const isHomePage = location.pathname === '/';
 
   // Listen for open-vip-modal event from anywhere in the app
@@ -670,54 +669,6 @@ export function AppLayout(): ReactNode {
 
       {/* Global VIP Upgrade Modal */}
       <VipModal isOpen={vipModalOpen} onClose={() => setVipModalOpen(false)} defaultPlan={vipModalPlan} />
-
-      {/* Account Locked (VIP Expired) Full-Screen Blocker */}
-      {isVipExpiredBan && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-md">
-          <div className="relative w-full max-w-lg bg-neutral-900 border border-amber-500/40 rounded-3xl p-6 sm:p-8 text-center shadow-2xl shadow-amber-500/10 space-y-5 animate-fade-in">
-            {/* Animated Lock Icon */}
-            <div className="relative flex items-center justify-center w-20 h-20 mx-auto">
-              <div className="absolute inset-0 rounded-2xl bg-amber-500/20 animate-ping opacity-60" />
-              <div className="relative w-20 h-20 rounded-2xl bg-gradient-to-tr from-amber-500/30 to-yellow-400/20 border border-amber-400/40 text-4xl flex items-center justify-center shadow-lg shadow-amber-500/20">
-                🔒
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <span className="inline-block px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-rose-500/20 text-rose-400 border border-rose-500/30">
-                គណនីត្រូវបានបិទ (Account Locked)
-              </span>
-              <h2 className="text-xl sm:text-2xl font-black text-white">
-                VIP របស់អ្នកបានផុតកំណត់ហើយ!
-              </h2>
-              <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed max-w-md mx-auto">
-                គណនី @<span className="text-amber-400 font-bold">{user?.username}</span> ត្រូវបានបិទដំណើរការជាបណ្ដោះអាសន្ន ដោយសារផុតកំណត់សុពលភាព VIP។
-                សូមបន្តកញ្ចប់ VIP ដើម្បីបើកគណនី និងទស្សនាវីដេអូកម្រិតច្បាស់បន្ត។
-              </p>
-            </div>
-
-            {/* Action Buttons */}
-            <div className="space-y-2.5 pt-2">
-              <button
-                type="button"
-                onClick={() => setVipModalOpen(true)}
-                className="w-full py-4 px-6 rounded-2xl font-extrabold text-black bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 hover:from-amber-300 hover:to-yellow-400 active:scale-[0.98] transition shadow-xl shadow-amber-500/30 flex items-center justify-center gap-2 text-base"
-              >
-                <span>👑 ទិញកញ្ចប់ VIP ដើម្បីបើកគណនី (Renew VIP)</span>
-                <span>→</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={logout}
-                className="text-xs text-neutral-400 hover:text-white transition py-1.5"
-              >
-                ចាកចេញពីគណនី (Sign out)
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

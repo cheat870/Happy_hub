@@ -115,11 +115,11 @@ export const listVideos = [
         return {
           ...toSafeVideo({
             ...v,
-            videoUrl: v.videoUrl,
+            videoUrl: canAccess ? v.videoUrl : '',
             likedByMe: likedIds.has(v.id),
           }),
           isLocked: !canAccess,
-          previewLimitSeconds: canAccess ? null : 90,
+          previewLimitSeconds: null,
           isVipOnly: true,
         };
       }),
@@ -271,7 +271,7 @@ export const getVideo = [
       video: {
         ...toSafeVideo({
           ...rest,
-          videoUrl: rest.videoUrl,
+          videoUrl: isVipUser ? rest.videoUrl : '',
           likedByMe,
           user: {
             id: user.id,
@@ -285,7 +285,7 @@ export const getVideo = [
           },
         }),
         isLocked,
-        previewLimitSeconds: isLocked ? 90 : null,
+        previewLimitSeconds: null,
         isVipOnly: true,
       },
     });

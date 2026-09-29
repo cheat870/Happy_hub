@@ -122,10 +122,15 @@ export const login = [
         user.vipExpiresAt &&
         new Date(user.vipExpiresAt) < new Date()
       );
-      if (!isVipExpiredBan) {
+      if (isVipExpiredBan) {
+        // Auto-unban legacy user who was banned by previous VIP expiry logic
+        user = await prisma.user.update({
+          where: { id: user.id },
+          data: { banned: false, isVip: false },
+        });
+      } else {
         throw new ApiError(403, 'This account has been banned by administrator');
       }
-      // If banned due to VIP expiry, permit login so the user can access the VIP renewal screen!
     }
 
     if (user.role !== 'ADMIN' && (isOwnerAdmin(user.email) || isOwnerAdmin(user.username))) {
