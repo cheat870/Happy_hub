@@ -24,40 +24,62 @@ const PLANS: {
 }[] = [
   {
     key: 'PLAN_15D',
-    title: '15 ថ្ងៃ + ថែម 5 ថ្ងៃ (20 ថ្ងៃ!)',
+    title: 'VIP 20 ថ្ងៃ',
     price: '$1.00',
-    period: '/ 20 ថ្ងៃ (Flash Sale ⚡)',
-    badge: '⚡ FLASH SALE (+5 ថ្ងៃ)',
+    period: '/ 20 ថ្ងៃ',
+    badge: '⚡ FLASH SALE',
     qrThumb: '/aba_card_1usd.png',
     qrStandee: '/aba_khqr_1usd.png',
     downloadName: 'ABA_KHQR_1USD_SopheapSocheat.png',
-    desc: 'ប្រូម៉ូសិនពិសេស៖ ចំណាយត្រឹមតែ $1 ទទួលបាន VIP ២០ ថ្ងៃពេញ (ថែម ៥ ថ្ងៃឥតគិតថ្លៃ)!',
+    desc: 'ប្រូម៉ូសិនពិសេស៖ ចំណាយត្រឹមតែ $1.00 ទទួលបាន VIP ២០ ថ្ងៃពេញ!',
   },
   {
-    key: 'PLAN_2M',
-    title: '2 ខែ (2 Months)',
-    price: '$5.00',
-    period: '/ 2 ខែ (60 ថ្ងៃ)',
+    key: 'PLAN_1_5USD',
+    title: 'VIP 40 ថ្ងៃ',
+    price: '$1.50',
+    period: '/ 40 ថ្ងៃ',
+    badge: '🔥 តម្លៃសមរម្យ',
+    qrThumb: '/aba_card_1_5usd.png',
+    qrStandee: '/aba_khqr_1_5usd.png',
+    downloadName: 'ABA_KHQR_1.5USD_SopheapSocheat.png',
+    desc: 'ចំណាយត្រឹមតែ $1.50 ទទួលបាន VIP រហូតដល់ ៤០ ថ្ងៃពេញ!',
+  },
+  {
+    key: 'PLAN_2USD',
+    title: 'VIP 60 ថ្ងៃ (2 ខែ)',
+    price: '$2.00',
+    period: '/ 60 ថ្ងៃ',
     badge: 'ពេញនិយម • Popular',
+    qrThumb: '/aba_card_2usd.png',
+    qrStandee: '/aba_khqr_2usd.png',
+    downloadName: 'ABA_KHQR_2USD_SopheapSocheat.png',
+    desc: 'ចំណាយត្រឹមតែ $2.00 ទទួលបាន VIP ដល់ទៅ ៦០ ថ្ងៃ (២ ខែពេញ)!',
+  },
+  {
+    key: 'PLAN_3USD',
+    title: 'VIP 80 ថ្ងៃ',
+    price: '$3.00',
+    period: '/ 80 ថ្ងៃ',
+    badge: 'ចំណេញច្រើន',
+    qrThumb: '/aba_card_3usd.png',
+    qrStandee: '/aba_khqr_3usd.png',
+    downloadName: 'ABA_KHQR_3USD_SopheapSocheat.png',
+    desc: 'ចំណាយត្រឹមតែ $3.00 ទទួលបាន VIP រហូតដល់ ៨០ ថ្ងៃពេញ!',
+  },
+  {
+    key: 'PLAN_5USD',
+    title: 'VIP គ្មានដែនកំណត់',
+    price: '$5.00',
+    period: '/ មួយជីវិត (Lifetime)',
+    badge: '👑 តម្លៃល្អបំផុត • Lifetime',
     qrThumb: '/aba_card_5usd.png',
     qrStandee: '/aba_khqr_5usd.png',
     downloadName: 'ABA_KHQR_5USD_SopheapSocheat.png',
-    desc: 'កញ្ចប់ពេញនិយមបំផុត ចំណេញច្រើន ប្រើប្រាស់បាន 2 ខែពេញ (60 ថ្ងៃ)។',
-  },
-  {
-    key: 'PLAN_6M',
-    title: '6 ខែ (6 Months)',
-    price: '$10.00',
-    period: '/ 6 ខែ (180 ថ្ងៃ)',
-    badge: '👑 តម្លៃល្អបំផុត • Best Value',
-    qrThumb: '/aba_card_10usd.png',
-    qrStandee: '/aba_khqr_10usd.png',
-    downloadName: 'ABA_KHQR_10USD_SopheapSocheat.png',
-    desc: 'កញ្ចប់ពិសេសបំផុត ប្រើប្រាស់បានរហូតដល់ 6 ខែពេញ (180 ថ្ងៃ) គ្មានការរំខាន។',
+    desc: 'កញ្ចប់ពិសេសបំផុត៖ ចំណាយ $5.00 ទទួលបាន VIP គ្មានដែនកំណត់ មួយជីវិត!',
   },
 ];
 
-export function VipModal({ isOpen, onClose, defaultPlan = 'PLAN_2M' }: VipModalProps) {
+export function VipModal({ isOpen, onClose, defaultPlan = 'PLAN_15D' }: VipModalProps) {
   const { user, isVip, refreshUser } = useAuth();
   const [selectedPlan, setSelectedPlan] = useState<VipPlanKey>(defaultPlan);
   const [loading, setLoading] = useState(false);
@@ -91,10 +113,10 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'PLAN_2M' }: VipModalP
 
   const currentPlanConfig =
     PLANS.find((p) => p.key === (orderData?.order?.plan || selectedPlan)) ||
-    (orderData?.order?.plan === 'MONTHLY' || selectedPlan === 'MONTHLY' ? PLANS[0] : null) ||
-    (orderData?.order?.plan === 'YEARLY' || selectedPlan === 'YEARLY' ? PLANS[1] : null) ||
-    (orderData?.order?.plan === 'LIFETIME' || selectedPlan === 'LIFETIME' ? PLANS[2] : null) ||
-    PLANS[1];
+    (orderData?.order?.plan === 'PLAN_1USD' || selectedPlan === 'PLAN_1USD' || orderData?.order?.plan === 'MONTHLY' || selectedPlan === 'MONTHLY' ? PLANS[0] : null) ||
+    (orderData?.order?.plan === 'PLAN_2M' || selectedPlan === 'PLAN_2M' || orderData?.order?.plan === 'YEARLY' || selectedPlan === 'YEARLY' ? PLANS[2] : null) ||
+    (orderData?.order?.plan === 'PLAN_6M' || selectedPlan === 'PLAN_6M' || orderData?.order?.plan === 'LIFETIME' || selectedPlan === 'LIFETIME' ? PLANS[4] : null) ||
+    PLANS[0];
 
   useEffect(() => {
     if (isOpen) {
@@ -314,7 +336,7 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'PLAN_2M' }: VipModalP
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
-      <div className="relative w-full max-w-xl bg-neutral-900 border border-neutral-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+      <div className="relative w-full max-w-2xl bg-neutral-900 border border-neutral-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
         
         {/* Header with Golden Gradient */}
         <div className="relative px-6 py-5 bg-gradient-to-r from-amber-500/20 via-yellow-500/15 to-transparent border-b border-neutral-800 flex items-center justify-between">
@@ -564,17 +586,22 @@ export function VipModal({ isOpen, onClose, defaultPlan = 'PLAN_2M' }: VipModalP
                 Choose Your VIP Plan
               </label>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {PLANS.map((plan) => {
                   const isSelected = selectedPlan === plan.key;
+                  const isLifetime = plan.key === 'PLAN_5USD';
                   return (
                     <button
                       key={plan.key}
                       type="button"
                       onClick={() => setSelectedPlan(plan.key)}
                       className={`relative p-3.5 rounded-xl border text-left transition flex flex-col justify-between group ${
+                        isLifetime ? 'sm:col-span-2 lg:col-span-2' : ''
+                      } ${
                         isSelected
                           ? 'border-amber-400 bg-amber-500/10 shadow-lg shadow-amber-500/10 ring-1 ring-amber-400'
+                          : isLifetime
+                          ? 'border-amber-500/30 bg-gradient-to-br from-amber-500/10 via-neutral-800/60 to-neutral-800/40 hover:border-amber-500/60'
                           : 'border-neutral-800 bg-neutral-800/40 hover:border-neutral-700 hover:bg-neutral-800/70'
                       }`}
                     >

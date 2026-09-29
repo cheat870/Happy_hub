@@ -165,7 +165,18 @@ export interface XnxxVideo {
   platform: 'xnxx';
 }
 
-export type VipPlanKey = 'PLAN_15D' | 'PLAN_2M' | 'PLAN_6M' | 'MONTHLY' | 'YEARLY' | 'LIFETIME';
+export type VipPlanKey =
+  | 'PLAN_15D'
+  | 'PLAN_1USD'
+  | 'PLAN_1_5USD'
+  | 'PLAN_2USD'
+  | 'PLAN_3USD'
+  | 'PLAN_5USD'
+  | 'PLAN_2M'
+  | 'PLAN_6M'
+  | 'MONTHLY'
+  | 'YEARLY'
+  | 'LIFETIME';
 
 export interface VipOrder {
   id: string;

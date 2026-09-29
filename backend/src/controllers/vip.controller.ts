@@ -13,17 +13,34 @@ import { sendTelegramVipAlert } from '../utils/telegram';
 import { sendVipApprovedEmail } from '../services/email.service';
 
 export const VIP_PLANS: Record<string, { name: string; amount: number; durationDays: number | null }> = {
-  PLAN_15D: { name: 'VIP 20 ថ្ងៃ (Flash Sale ថែម 5 ថ្ងៃ!)', amount: 1.0, durationDays: 20 },
-  PLAN_2M: { name: 'VIP 2 ខែ (2 Months)', amount: 5.0, durationDays: 60 },
-  PLAN_6M: { name: 'VIP 6 ខែ (6 Months)', amount: 10.0, durationDays: 180 },
+  PLAN_15D: { name: 'VIP 20 ថ្ងៃ ($1.00)', amount: 1.0, durationDays: 20 },
+  PLAN_1USD: { name: 'VIP 20 ថ្ងៃ ($1.00)', amount: 1.0, durationDays: 20 },
+  PLAN_1_5USD: { name: 'VIP 40 ថ្ងៃ ($1.50)', amount: 1.5, durationDays: 40 },
+  PLAN_2USD: { name: 'VIP 60 ថ្ងៃ ($2.00)', amount: 2.0, durationDays: 60 },
+  PLAN_3USD: { name: 'VIP 80 ថ្ងៃ ($3.00)', amount: 3.0, durationDays: 80 },
+  PLAN_5USD: { name: 'VIP គ្មានដែនកំណត់ ($5.00 Unlimited)', amount: 5.0, durationDays: null },
   // Backward compatibility aliases
-  MONTHLY: { name: 'VIP 20 ថ្ងៃ (Flash Sale ថែម 5 ថ្ងៃ!)', amount: 1.0, durationDays: 20 },
-  YEARLY: { name: 'VIP 2 ខែ (2 Months)', amount: 5.0, durationDays: 60 },
-  LIFETIME: { name: 'VIP 6 ខែ (6 Months)', amount: 10.0, durationDays: 180 },
+  PLAN_2M: { name: 'VIP 60 ថ្ងៃ ($2.00)', amount: 2.0, durationDays: 60 },
+  PLAN_6M: { name: 'VIP គ្មានដែនកំណត់ ($5.00 Unlimited)', amount: 5.0, durationDays: null },
+  MONTHLY: { name: 'VIP 20 ថ្ងៃ ($1.00)', amount: 1.0, durationDays: 20 },
+  YEARLY: { name: 'VIP 60 ថ្ងៃ ($2.00)', amount: 2.0, durationDays: 60 },
+  LIFETIME: { name: 'VIP គ្មានដែនកំណត់ ($5.00 Unlimited)', amount: 5.0, durationDays: null },
 };
 
 const createOrderSchema = z.object({
-  plan: z.enum(['PLAN_15D', 'PLAN_2M', 'PLAN_6M', 'MONTHLY', 'YEARLY', 'LIFETIME']),
+  plan: z.enum([
+    'PLAN_15D',
+    'PLAN_1USD',
+    'PLAN_1_5USD',
+    'PLAN_2USD',
+    'PLAN_3USD',
+    'PLAN_5USD',
+    'PLAN_2M',
+    'PLAN_6M',
+    'MONTHLY',
+    'YEARLY',
+    'LIFETIME',
+  ]),
 });
 
 const MERCHANT_NAME = 'SOPHEAP SOCHEAT';

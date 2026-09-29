@@ -492,7 +492,17 @@ export function AdminPage() {
                             </td>
                             <td className="px-4 py-3 whitespace-nowrap">
                               <span className="font-bold text-amber-500">
-                                {o.plan === 'PLAN_15D' ? 'VIP 15 ថ្ងៃ' : o.plan === 'PLAN_2M' ? 'VIP 2 ខែ' : o.plan === 'PLAN_6M' ? 'VIP 6 ខែ' : o.plan}
+                                {o.plan === 'PLAN_1USD' || o.plan === 'PLAN_15D'
+                                  ? 'VIP 20 ថ្ងៃ ($1)'
+                                  : o.plan === 'PLAN_1_5USD'
+                                  ? 'VIP 40 ថ្ងៃ ($1.5)'
+                                  : o.plan === 'PLAN_2USD' || o.plan === 'PLAN_2M'
+                                  ? 'VIP 60 ថ្ងៃ ($2)'
+                                  : o.plan === 'PLAN_3USD'
+                                  ? 'VIP 80 ថ្ងៃ ($3)'
+                                  : o.plan === 'PLAN_5USD' || o.plan === 'PLAN_6M' || o.plan === 'LIFETIME'
+                                  ? 'VIP Unlimit ($5)'
+                                  : o.plan}
                               </span>
                             </td>
                             <td className="px-4 py-3 whitespace-nowrap">
@@ -1176,31 +1186,21 @@ export function AdminPage() {
                   <button
                     type="button"
                     disabled={vipSubmitting}
-                    onClick={() => handleSetVipDuration(vipModalUser, 3)}
+                    onClick={() => handleSetVipDuration(vipModalUser, 20)}
                     className="p-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-xs font-bold text-amber-500 transition flex items-center justify-between shadow-sm"
                   >
-                    <span>⚡ 3 ថ្ងៃ (3 Days)</span>
+                    <span>⚡ 20 ថ្ងៃ ($1)</span>
                     <span className="text-[10px] text-amber-400 font-black">កំណត់</span>
                   </button>
 
                   <button
                     type="button"
                     disabled={vipSubmitting}
-                    onClick={() => handleSetVipDuration(vipModalUser, 10)}
+                    onClick={() => handleSetVipDuration(vipModalUser, 40)}
                     className="p-2.5 rounded-xl border border-amber-500/50 bg-amber-500/20 hover:bg-amber-500/30 text-xs font-bold text-amber-500 transition flex items-center justify-between shadow-sm"
                   >
-                    <span>🔥 10 ថ្ងៃ (10 Days)</span>
+                    <span>🔥 40 ថ្ងៃ ($1.5)</span>
                     <span className="text-[10px] text-amber-400 font-black">កំណត់</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={vipSubmitting}
-                    onClick={() => handleSetVipDuration(vipModalUser, 15)}
-                    className="p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 hover:border-amber-500 bg-zinc-50 dark:bg-zinc-800/80 hover:bg-amber-500/10 text-xs font-bold text-zinc-800 dark:text-zinc-200 transition flex items-center justify-between"
-                  >
-                    <span>✨ 15 ថ្ងៃ (15 Days)</span>
-                    <span className="text-[10px] text-amber-500">កំណត់</span>
                   </button>
 
                   <button
@@ -1209,17 +1209,17 @@ export function AdminPage() {
                     onClick={() => handleSetVipDuration(vipModalUser, 60)}
                     className="p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 hover:border-amber-500 bg-zinc-50 dark:bg-zinc-800/80 hover:bg-amber-500/10 text-xs font-bold text-zinc-800 dark:text-zinc-200 transition flex items-center justify-between"
                   >
-                    <span>📅 60 ថ្ងៃ (2 ខែ)</span>
+                    <span>📅 60 ថ្ងៃ ($2)</span>
                     <span className="text-[10px] text-amber-500">កំណត់</span>
                   </button>
 
                   <button
                     type="button"
                     disabled={vipSubmitting}
-                    onClick={() => handleSetVipDuration(vipModalUser, 180)}
+                    onClick={() => handleSetVipDuration(vipModalUser, 80)}
                     className="p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 hover:border-amber-500 bg-zinc-50 dark:bg-zinc-800/80 hover:bg-amber-500/10 text-xs font-bold text-zinc-800 dark:text-zinc-200 transition flex items-center justify-between"
                   >
-                    <span>💎 180 ថ្ងៃ (6 ខែ)</span>
+                    <span>✨ 80 ថ្ងៃ ($3)</span>
                     <span className="text-[10px] text-amber-500">កំណត់</span>
                   </button>
 
@@ -1229,8 +1229,18 @@ export function AdminPage() {
                     onClick={() => handleSetVipDuration(vipModalUser, null, true)}
                     className="p-2.5 rounded-xl border border-purple-500/30 bg-purple-500/10 hover:bg-purple-500/20 text-xs font-bold text-purple-400 transition flex items-center justify-between"
                   >
-                    <span>♾️ Lifetime VIP</span>
+                    <span>♾️ Lifetime ($5)</span>
                     <span className="text-[10px]">អចិន្ត្រៃយ៍</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={vipSubmitting}
+                    onClick={() => handleSetVipDuration(vipModalUser, 3)}
+                    className="p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 hover:border-amber-500 bg-zinc-50 dark:bg-zinc-800/80 hover:bg-amber-500/10 text-xs font-bold text-zinc-800 dark:text-zinc-200 transition flex items-center justify-between"
+                  >
+                    <span>⏱️ 3 ថ្ងៃ (តេស្ត)</span>
+                    <span className="text-[10px] text-zinc-400">សាកល្បង</span>
                   </button>
                 </div>
               </div>

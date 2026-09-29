@@ -469,23 +469,31 @@ export const getRevenueStats = [
 
     // Plan breakdown
     const planBreakdown: Record<string, { count: number; total: number; name: string }> = {
-      PLAN_15D: { count: 0, total: 0, name: 'VIP 15 ថ្ងៃ ($1.00)' },
-      PLAN_2M: { count: 0, total: 0, name: 'VIP 2 ខែ ($5.00)' },
-      PLAN_6M: { count: 0, total: 0, name: 'VIP 6 ខែ ($10.00)' },
+      PLAN_1USD: { count: 0, total: 0, name: 'VIP 20 ថ្ងៃ ($1.00)' },
+      PLAN_1_5USD: { count: 0, total: 0, name: 'VIP 40 ថ្ងៃ ($1.50)' },
+      PLAN_2USD: { count: 0, total: 0, name: 'VIP 60 ថ្ងៃ ($2.00)' },
+      PLAN_3USD: { count: 0, total: 0, name: 'VIP 80 ថ្ងៃ ($3.00)' },
+      PLAN_5USD: { count: 0, total: 0, name: 'VIP គ្មានដែនកំណត់ ($5.00)' },
       OTHER: { count: 0, total: 0, name: 'Other Plans' },
     };
 
     for (const order of allCompletedOrders) {
-      const planKey =
-        order.plan === 'PLAN_15D' || order.plan === 'MONTHLY'
-          ? 'PLAN_15D'
-          : order.plan === 'PLAN_2M' || order.plan === 'YEARLY'
-          ? 'PLAN_2M'
-          : order.plan === 'PLAN_6M' || order.plan === 'LIFETIME'
-          ? 'PLAN_6M'
-          : 'OTHER';
-      planBreakdown[planKey].count += 1;
-      planBreakdown[planKey].total += order.amount || 0;
+      let planKey = 'OTHER';
+      if (order.plan === 'PLAN_1USD' || order.plan === 'PLAN_15D' || order.plan === 'MONTHLY') {
+        planKey = 'PLAN_1USD';
+      } else if (order.plan === 'PLAN_1_5USD') {
+        planKey = 'PLAN_1_5USD';
+      } else if (order.plan === 'PLAN_2USD' || order.plan === 'PLAN_2M' || order.plan === 'YEARLY') {
+        planKey = 'PLAN_2USD';
+      } else if (order.plan === 'PLAN_3USD') {
+        planKey = 'PLAN_3USD';
+      } else if (order.plan === 'PLAN_5USD' || order.plan === 'PLAN_6M' || order.plan === 'LIFETIME') {
+        planKey = 'PLAN_5USD';
+      }
+      if (planBreakdown[planKey]) {
+        planBreakdown[planKey].count += 1;
+        planBreakdown[planKey].total += order.amount || 0;
+      }
     }
 
     res.json({
