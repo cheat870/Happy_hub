@@ -82,10 +82,7 @@ export function googleAuthUrl(state: string): string {
     client_id: env.GOOGLE_CLIENT_ID!,
     redirect_uri: env.GOOGLE_CALLBACK_URL!,
     response_type: 'code',
-    scope: 'openid email profile',
-    prompt: 'select_account',
-    access_type: 'online',
-    include_granted_scopes: 'true',
+    scope: 'openid email',
     state,
   });
   return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
