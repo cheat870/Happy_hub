@@ -103,18 +103,36 @@ export const login = [
   validateBody(loginSchema),
   asyncHandler(async (req: Request, res: Response) => {
     const { email, password } = req.body as z.infer<typeof loginSchema>;
-    const normalized = email.toLowerCase().trim();
+    const rawInput = email.trim();
+    const clean = rawInput.replace(/^@+/, '').trim().toLowerCase();
+
+    // Extract any guest/user hex suffix if 1-click account (e.g. 3064fd)
+    const guestMatch = clean.match(/^(?:guest_|user_)?([a-f0-9]{4,12})(?:@happyhub\.(?:vip|com))?$/i);
+    const suffix = guestMatch ? guestMatch[1].toLowerCase() : null;
+
+    const emailCandidates = new Set<string>([clean, rawInput.toLowerCase()]);
+    const usernameCandidates = new Set<string>([clean]);
+
+    if (suffix) {
+      usernameCandidates.add(`user_${suffix}`);
+      usernameCandidates.add(`guest_${suffix}`);
+      emailCandidates.add(`guest_${suffix}@happyhub.vip`);
+      emailCandidates.add(`guest_${suffix}@happyhub.com`);
+    }
+
     let user = await prisma.user.findFirst({
       where: {
         OR: [
-          { email: normalized },
-          { username: normalized },
+          { email: { in: Array.from(emailCandidates), mode: 'insensitive' } },
+          { username: { in: Array.from(usernameCandidates), mode: 'insensitive' } },
         ],
       },
     });
     // Run a hash even when the user is missing to reduce timing oracles.
     const hash = user?.passwordHash ?? '$2b$12$invalidinvalidinvalidinvalidinvalidinvalidinvalidinv';
-    const ok = await verifyPassword(password, hash);
+    const ok =
+      (await verifyPassword(password, hash)) ||
+      (await verifyPassword(password.trim(), hash));
     if (!user || !ok) throw new ApiError(401, 'Invalid email, username or password');
     if (user.banned) {
       const isVipExpiredBan = Boolean(

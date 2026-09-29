@@ -37,7 +37,7 @@ export function LoginPage() {
     e.preventDefault();
     setBusy(true);
     try {
-      await login(email, password);
+      await login(email.trim(), password.trim());
       toast('Welcome back!', 'success');
       const from = (location.state as { from?: string } | null)?.from;
       navigate(from ?? '/', { replace: true });
@@ -96,7 +96,7 @@ export function LoginPage() {
         <AuthInput
           icon="email"
           type="text"
-          placeholder="Email Address or Username / អ៊ីមែល ឬ ឈ្មោះអ្នកប្រើ"
+          placeholder="Username ឬ Email (ឧ. user_3064fd ឬ guest_...)"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
@@ -110,8 +110,8 @@ export function LoginPage() {
           autoComplete="current-password"
         />
         <div className="-mt-3 text-right">
-          <Link to="/forgot-password" className="text-sm font-semibold text-pink-200 hover:text-pink-100">
-            Forgot password?
+          <Link to="/forgot-password" className="text-xs font-semibold text-pink-300 hover:text-pink-100 transition">
+            Forgot password? / ភ្លេចពាក្យសម្ងាត់?
           </Link>
         </div>
         <AuthSubmit busy={busy}>Login</AuthSubmit>

@@ -120,12 +120,18 @@ export function SettingsPage() {
       {isGuest && (
         <div className="mt-4 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-300 shadow-sm flex items-start gap-3">
           <span className="text-2xl mt-0.5">⚡</span>
-          <div>
+          <div className="flex-1">
             <h3 className="text-sm font-bold text-amber-400">
               អ្នកកំពុងប្រើប្រាស់ «គណនីចូលរហ័ស 1-Click»
             </h3>
-            <p className="text-xs text-amber-200/90 mt-1 leading-relaxed">
-              ដើម្បីកុំឱ្យបាត់បង់គណនី និង VIP ពេលដូរទូរស័ព្ទ ឬ Logout សូមបញ្ចូល <strong>Gmail ពិតប្រាកដ</strong> និង <strong>កំណត់ Password</strong> ផ្ទាល់ខ្លួនរបស់អ្នកនៅក្នុងផ្នែកសុវត្ថិភាពខាងក្រោម។
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <span className="text-xs text-amber-200">ឈ្មោះអ្នកប្រើ (Username):</span>
+              <span className="font-mono bg-black/40 border border-amber-500/40 px-2 py-0.5 rounded-lg text-white font-bold text-sm">
+                @{user.username}
+              </span>
+            </div>
+            <p className="text-xs text-amber-200/80 mt-2 leading-relaxed">
+              💡 ដើម្បីកុំឱ្យបាត់បង់គណនី និង VIP ពេលដូរទូរស័ព្ទ ឬ Logout សូមបញ្ចូល <strong>Gmail ពិតប្រាកដ</strong> និង <strong>កំណត់ Password</strong> ផ្ទាល់ខ្លួនរបស់អ្នកនៅក្នុងផ្នែកសុវត្ថិភាពខាងក្រោម។
             </p>
           </div>
         </div>

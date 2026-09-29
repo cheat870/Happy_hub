@@ -234,7 +234,7 @@ export function AdminPage() {
     });
   };
 
-  const handleResetUserPassword = (u: AdminUser) => {
+  const handleResetUserPassword = async (u: AdminUser) => {
     const defaultPw = '12345678';
     const pw = window.prompt(`បញ្ចូល Password ថ្មីសម្រាប់ @${u.username} (ទុកទទេ = ${defaultPw}):`, defaultPw);
     if (pw === null) return;
@@ -243,11 +243,21 @@ export function AdminPage() {
       toast('Password ត្រូវមានយ៉ាងតិច ៦ ខ្ទង់!', 'error');
       return;
     }
-    api.post(`/admin/users/${u.id}/reset-password`, { newPassword: finalPw })
-      .then((res: any) => {
-        toast(res.data.message || `Password បានកំណត់ជា: ${finalPw}`, 'success');
-      })
-      .catch((err) => toast(errMessage(err, 'Failed to reset password'), 'error'));
+    try {
+      const res = await api.post(`/admin/users/${u.id}/reset-password`, { newPassword: finalPw });
+      window.alert(
+        `✅ បាន Reset Password ជោគជ័យ!\n\n` +
+        `👤 ឈ្មោះអ្នកប្រើ (Username): ${u.username}\n` +
+        `📧 អ៊ីមែល (Email): ${u.email || 'មិនមាន'}\n` +
+        `🔑 Password ថ្មី: ${finalPw}\n\n` +
+        `💡 User អាច Login ដោយប្រើ:\n` +
+        `   • Username: ${u.username}\n` +
+        `   • Password: ${finalPw}`
+      );
+      toast(res.data.message || `Password បានកំណត់ជា: ${finalPw}`, 'success');
+    } catch (err) {
+      toast(errMessage(err, 'Failed to reset password'), 'error');
+    }
   };
 
   const deleteUser = (u: AdminUser) => {
