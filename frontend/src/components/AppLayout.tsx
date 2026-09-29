@@ -6,7 +6,6 @@ import { useToast } from '../context/ToastContext';
 import { api } from '../services/api';
 import { Avatar } from './Avatar';
 import { VipModal } from './VipModal';
-import { FlashSaleBanner } from './FlashSaleBanner';
 import { isOwnerSocheat } from './ProtectedRoute';
 import { getVipRemainingTime } from '../utils/format';
 import type { VipPlanKey } from '../types';
@@ -548,17 +547,8 @@ export function AppLayout(): ReactNode {
 
   return (
     <div className="min-h-screen bg-pink-50 dark:bg-pink-950">
-      <div className="sticky top-0 z-40">
-        {!isHomePage && (
-          <FlashSaleBanner
-            onOpenVipModal={() => {
-              setVipModalPlan('PLAN_15D');
-              setVipModalOpen(true);
-            }}
-          />
-        )}
-        <header className="border-b border-pink-200 bg-pink-50/95 backdrop-blur dark:border-pink-900 dark:bg-pink-950/95">
-          <div className="mx-auto flex h-14 max-w-[1600px] items-center gap-3 px-4">
+      <header className="sticky top-0 z-40 border-b border-pink-200 bg-pink-50/95 backdrop-blur dark:border-pink-900 dark:bg-pink-950/95">
+        <div className="mx-auto flex h-14 max-w-[1600px] items-center gap-3 px-4">
           <Link to="/" className="flex shrink-0 items-center gap-2">
             <img src="/play.svg" alt="" className="h-8 w-8 rounded-lg" />
             <span className="hidden text-lg font-bold tracking-tight md:inline">HappyHub</span>
@@ -649,7 +639,6 @@ export function AppLayout(): ReactNode {
           </div>
         </div>
       </header>
-      </div>
 
       <div className="mx-auto flex max-w-[1600px]">
         <aside className="sticky top-14 hidden h-[calc(100vh-3.5rem)] w-56 shrink-0 overflow-y-auto p-3 sm:block">
