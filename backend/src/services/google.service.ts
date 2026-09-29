@@ -8,38 +8,73 @@ export interface GoogleUserInfo {
   picture?: string;
 }
 
-export function generateOAuthState(): string {
+export function generateOAuthState(origin?: string): string {
   const timestamp = Date.now().toString(36);
   const nonce = crypto.randomBytes(12).toString('hex');
-  const payload = `${timestamp}.${nonce}`;
+  const safeOrigin = origin ? Buffer.from(origin).toString('base64url') : '';
+  const payload = `${timestamp}.${nonce}.${safeOrigin}`;
   const sig = crypto.createHmac('sha256', env.JWT_SECRET).update(payload).digest('base64url');
   return `${payload}.${sig}`;
 }
 
-export function verifyOAuthState(state: string | undefined): boolean {
-  if (!state) return false;
+export function verifyOAuthState(state: string | undefined): { valid: boolean; origin?: string } {
+  if (!state) return { valid: false };
   const parts = state.split('.');
-  if (parts.length !== 3) return false;
-  const [timestampStr, nonce, sig] = parts;
-  const payload = `${timestampStr}.${nonce}`;
-  const expectedSig = crypto.createHmac('sha256', env.JWT_SECRET).update(payload).digest('base64url');
+  if (parts.length === 3) {
+    // Backward compatibility for 3-part states (timestamp.nonce.sig)
+    const [timestampStr, nonce, sig] = parts;
+    const payload = `${timestampStr}.${nonce}`;
+    const expectedSig = crypto.createHmac('sha256', env.JWT_SECRET).update(payload).digest('base64url');
 
-  if (sig.length !== expectedSig.length) return false;
-  try {
-    if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expectedSig))) {
-      return false;
+    if (sig.length !== expectedSig.length) return { valid: false };
+    try {
+      if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expectedSig))) {
+        return { valid: false };
+      }
+    } catch {
+      return { valid: false };
     }
-  } catch {
-    return false;
+
+    const timestamp = parseInt(timestampStr, 36);
+    const age = Date.now() - timestamp;
+    if (isNaN(timestamp) || age < -30000 || age > 15 * 60 * 1000) {
+      return { valid: false };
+    }
+    return { valid: true };
   }
 
-  const timestamp = parseInt(timestampStr, 36);
-  const age = Date.now() - timestamp;
-  // Valid for 15 minutes, allow slight clock skew
-  if (isNaN(timestamp) || age < -30000 || age > 15 * 60 * 1000) {
-    return false;
+  if (parts.length === 4) {
+    // 4-part state (timestamp.nonce.safeOrigin.sig)
+    const [timestampStr, nonce, safeOrigin, sig] = parts;
+    const payload = `${timestampStr}.${nonce}.${safeOrigin}`;
+    const expectedSig = crypto.createHmac('sha256', env.JWT_SECRET).update(payload).digest('base64url');
+
+    if (sig.length !== expectedSig.length) return { valid: false };
+    try {
+      if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expectedSig))) {
+        return { valid: false };
+      }
+    } catch {
+      return { valid: false };
+    }
+
+    const timestamp = parseInt(timestampStr, 36);
+    const age = Date.now() - timestamp;
+    if (isNaN(timestamp) || age < -30000 || age > 15 * 60 * 1000) {
+      return { valid: false };
+    }
+
+    let origin: string | undefined;
+    if (safeOrigin) {
+      try {
+        origin = Buffer.from(safeOrigin, 'base64url').toString('utf8');
+      } catch {}
+    }
+
+    return { valid: true, origin };
   }
-  return true;
+
+  return { valid: false };
 }
 
 export function googleAuthUrl(state: string): string {
@@ -47,8 +82,10 @@ export function googleAuthUrl(state: string): string {
     client_id: env.GOOGLE_CLIENT_ID!,
     redirect_uri: env.GOOGLE_CALLBACK_URL!,
     response_type: 'code',
-    scope: 'openid email',
+    scope: 'openid email profile',
+    prompt: 'select_account',
     access_type: 'online',
+    include_granted_scopes: 'true',
     state,
   });
   return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;

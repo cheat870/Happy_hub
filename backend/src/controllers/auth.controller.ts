@@ -211,11 +211,31 @@ export const upgradeAdmin = [
 
 // ---------------- Google OAuth (redirect flow) ----------------
 
-export const googleStart = asyncHandler(async (_req: Request, res: Response) => {
+export const googleStart = asyncHandler(async (req: Request, res: Response) => {
   if (!isGoogleConfigured()) {
     throw new ApiError(503, 'Google login is not configured on this server');
   }
-  const state = generateOAuthState();
+
+  // Determine origin from query param, referer, or current host
+  let origin = (req.query.origin as string | undefined)?.trim();
+  if (!origin) {
+    const referer = req.get('referer');
+    if (referer) {
+      try {
+        origin = new URL(referer).origin;
+      } catch {}
+    }
+  }
+  if (!origin && req.get('host')) {
+    const proto = req.protocol === 'https' || req.get('x-forwarded-proto') === 'https' ? 'https' : 'http';
+    origin = `${proto}://${req.get('host')}`;
+  }
+  // Sanitize: do not use obsolete Netlify URL
+  if (origin && origin.includes('netlify.app')) {
+    origin = undefined;
+  }
+
+  const state = generateOAuthState(origin);
   const isProd = env.NODE_ENV === 'production';
   res.cookie('oauth_state', state, {
     httpOnly: true,
@@ -228,17 +248,36 @@ export const googleStart = asyncHandler(async (_req: Request, res: Response) => 
 });
 
 export const googleCallback = asyncHandler(async (req: Request, res: Response) => {
-  const frontendUrl = env.FRONTEND_URL.replace(/\/+$/, '');
+  const { code, state, error: oauthError } = req.query as { code?: string; state?: string; error?: string };
+
+  // Support both cookie-based verification AND HMAC stateless verification for mobile/Telegram in-app browsers
+  const verifiedState = verifyOAuthState(state);
+  const isCookieStateMatch = Boolean(state && state === req.cookies?.oauth_state);
+  const isValidState = isCookieStateMatch || verifiedState.valid;
+
+  // Resolve target frontend URL safely
+  let frontendUrl = verifiedState.origin;
+  if (!frontendUrl || frontendUrl.includes('netlify.app')) {
+    if (req.get('host')) {
+      const proto = req.protocol === 'https' || req.get('x-forwarded-proto') === 'https' ? 'https' : 'http';
+      frontendUrl = `${proto}://${req.get('host')}`;
+    } else {
+      frontendUrl = env.FRONTEND_URL.replace(/\/+$/, '');
+      if (frontendUrl.includes('netlify.app')) {
+        frontendUrl = 'https://happy-hub-1tzq.onrender.com';
+      }
+    }
+  }
+  frontendUrl = frontendUrl.replace(/\/+$/, '');
+
   if (!isGoogleConfigured()) {
     return res.redirect(`${frontendUrl}/login?error=${encodeURIComponent('Google login is not configured on this server')}`);
   }
-  const { code, state, error: oauthError } = req.query as { code?: string; state?: string; error?: string };
+
   if (oauthError) {
     return res.redirect(`${frontendUrl}/login?error=${encodeURIComponent(`Google error: ${oauthError}`)}`);
   }
 
-  // Support both cookie-based verification AND HMAC stateless verification for mobile/Telegram in-app browsers
-  const isValidState = (state && state === req.cookies?.oauth_state) || (state ? verifyOAuthState(state) : false);
   if (!code || !isValidState) {
     return res.redirect(`${frontendUrl}/login?error=${encodeURIComponent('Invalid or expired Google login attempt. Please try again.')}`);
   }

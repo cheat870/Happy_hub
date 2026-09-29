@@ -1,12 +1,12 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AuthCard, AuthInput, AuthPasswordInput, AuthSubmit, Divider, GoogleButton, SocialButton } from '../components/AuthCard';
+import { AuthCard, AuthInput, AuthPasswordInput, AuthSubmit, Divider, GoogleButton } from '../components/AuthCard';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { errMessage } from '../services/api';
 
 export function RegisterPage() {
-  const { register, quickLogin } = useAuth();
+  const { user, register, quickLogin } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
   const [firstName, setFirstName] = useState('');
@@ -16,6 +16,12 @@ export function RegisterPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [quickBusy, setQuickBusy] = useState(false);
+
+  useEffect(() => {
+    if (user) {
+      navigate('/', { replace: true });
+    }
+  }, [user, navigate]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -128,11 +134,9 @@ export function RegisterPage() {
         />
         <AuthSubmit busy={busy}>Create Account</AuthSubmit>
       </form>
-      <Divider label="OR" />
-      <div className="mx-auto flex max-w-[560px] gap-5">
-        <GoogleButton label="Continue with Google" />
-        <SocialButton provider="facebook" label="Continue with Facebook" />
-        <SocialButton provider="apple" label="Continue with Apple" />
+      <Divider label="OR / ឬ" />
+      <div className="mx-auto max-w-[560px]">
+        <GoogleButton label="Continue with Google / ចុះឈ្មោះដោយប្រើ Google" />
       </div>
     </AuthCard>
   );

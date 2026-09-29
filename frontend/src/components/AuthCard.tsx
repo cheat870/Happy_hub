@@ -30,25 +30,6 @@ function GoogleIcon() {
   );
 }
 
-function FacebookIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
-      <path
-        fill="#1877F2"
-        d="M24 12.07C24 5.43 18.63 0 12 0S0 5.43 0 12.07C0 18.1 4.39 23.1 10.13 24v-8.44H7.08v-3.5h3.05V9.4c0-3.03 1.79-4.7 4.53-4.7 1.31 0 2.68.24 2.68.24v2.97h-1.51c-1.49 0-1.96.93-1.96 1.89v2.27h3.33l-.53 3.5h-2.8V24C19.61 23.1 24 18.1 24 12.07z"
-      />
-    </svg>
-  );
-}
-
-function AppleIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden="true">
-      <path d="M16.54 12.88c-.03-3.02 2.47-4.47 2.58-4.54-1.41-2.06-3.6-2.34-4.38-2.37-1.86-.19-3.63 1.1-4.57 1.1-.95 0-2.41-1.07-3.96-1.04-2.04.03-3.92 1.19-4.97 3.02-2.12 3.68-.54 9.13 1.53 12.11 1.01 1.46 2.22 3.1 3.81 3.04 1.52-.06 2.1-.99 3.95-.99 1.84 0 2.36.99 3.97.96 1.64-.03 2.68-1.49 3.68-2.96 1.16-1.69 1.64-3.33 1.67-3.41-.04-.02-3.19-1.22-3.22-4.92zM13.52 4.01c.84-1.02 1.41-2.43 1.25-3.84-1.21.05-2.68.81-3.55 1.83-.78.9-1.46 2.34-1.27 3.72 1.35.1 2.73-.69 3.57-1.71z" />
-    </svg>
-  );
-}
-
 function InputIcon({ icon }: { icon?: AuthInputProps['icon'] }) {
   if (!icon) return null;
   const paths = {
@@ -85,30 +66,17 @@ function InputIcon({ icon }: { icon?: AuthInputProps['icon'] }) {
   );
 }
 
-export function GoogleButton({ label }: { label: string }) {
+export function GoogleButton({ label }: { label?: string }) {
   const { signInWithGoogle } = useAuth();
   return (
     <button
       type="button"
       onClick={signInWithGoogle}
-      className="flex h-14 flex-1 items-center justify-center rounded-xl bg-zinc-800/95 text-white shadow-inner shadow-white/5 transition hover:bg-zinc-700 focus:outline-none focus:ring-2 focus:ring-pink-300"
-      aria-label={label}
+      className="flex h-12 w-full items-center justify-center gap-3 rounded-xl bg-zinc-800/95 hover:bg-zinc-700/90 text-white border border-zinc-700/60 font-semibold text-sm shadow-md transition active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-pink-300"
+      aria-label={label || 'Continue with Google'}
     >
       <GoogleIcon />
-    </button>
-  );
-}
-
-export function SocialButton({ provider, label }: { provider: 'facebook' | 'apple'; label: string }) {
-  return (
-    <button
-      type="button"
-      disabled
-      className="flex h-14 flex-1 cursor-not-allowed items-center justify-center rounded-xl bg-zinc-800/95 text-white opacity-80 shadow-inner shadow-white/5"
-      aria-label={label}
-      title={`${label} is not configured yet`}
-    >
-      {provider === 'facebook' ? <FacebookIcon /> : <AppleIcon />}
+      <span>{label || 'Continue with Google / ចូលដោយប្រើ Google'}</span>
     </button>
   );
 }
