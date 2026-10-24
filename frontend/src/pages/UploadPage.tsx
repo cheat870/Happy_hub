@@ -11,7 +11,17 @@ import type { Video } from '../types';
 const VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime'];
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
-type Phase = 'select' | 'details' | 'uploading' | 'done';
+type Phase = 'select' | 'details' | 'uploading' | 'done' | 'batch';
+
+interface BatchItem {
+  id: string;
+  file: File;
+  title: string;
+  status: 'pending' | 'uploading' | 'completed' | 'error';
+  progress: number;
+  error?: string;
+  videoId?: string;
+}
 
 interface Presigned {
   uploadUrl: string;
@@ -20,7 +30,7 @@ interface Presigned {
 }
 
 function fileError(file: File): string | null {
-  if (!VIDEO_TYPES.includes(file.type)) {
+  if (!VIDEO_TYPES.includes(file.type) && !file.name.match(/\.(mp4|webm|mov|mkv)$/i)) {
     return 'Unsupported format. Please choose an MP4, WebM, or MOV file.';
   }
   return null;
@@ -47,6 +57,13 @@ export function UploadPage() {
   const [submitting, setSubmitting] = useState(false);
   const [isTelegramAuto, setIsTelegramAuto] = useState(false);
   const [autoStarting, setAutoStarting] = useState(false);
+
+  // Multi-video Batch Upload State
+  const [batchFiles, setBatchFiles] = useState<BatchItem[]>([]);
+  const [batchGlobalTags, setBatchGlobalTags] = useState('');
+  const [batchGlobalDesc, setBatchGlobalDesc] = useState('');
+  const [batchUploading, setBatchUploading] = useState(false);
+  const [, setBatchCurrentIndex] = useState(0);
 
   const abortRef = useRef<AbortController | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -115,24 +132,128 @@ export function UploadPage() {
     []
   );
 
-  const pickFile = useCallback(
-    (f: File | null | undefined) => {
+  const pickFiles = useCallback(
+    (fileList: FileList | File[] | null | undefined) => {
       setError(null);
-      if (!f) return;
-      const err = fileError(f);
-      if (err) {
-        setError(err);
+      if (!fileList || fileList.length === 0) return;
+      const validFiles: File[] = [];
+      for (let i = 0; i < fileList.length; i++) {
+        const f = fileList[i];
+        if (VIDEO_TYPES.includes(f.type) || f.name.match(/\.(mp4|webm|mov|mkv)$/i)) {
+          validFiles.push(f);
+        }
+      }
+      if (validFiles.length === 0) {
+        setError('Unsupported format. Please choose MP4, WebM, or MOV files.');
         return;
       }
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
-      setFile(f);
-      setTitle((t) => t || f.name.replace(/\.[^.]+$/, '').slice(0, 100));
-      setPreviewUrl(URL.createObjectURL(f));
-      setProgress(0);
-      setPhase('details');
+
+      if (validFiles.length === 1 && batchFiles.length === 0) {
+        const f = validFiles[0];
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        setFile(f);
+        setTitle((t) => t || f.name.replace(/\.[^.]+$/, '').replace(/_+/g, ' ').slice(0, 100));
+        setPreviewUrl(URL.createObjectURL(f));
+        setProgress(0);
+        setPhase('details');
+      } else {
+        const newItems: BatchItem[] = validFiles.map((f) => ({
+          id: Math.random().toString(36).slice(2, 9),
+          file: f,
+          title: f.name.replace(/\.[^.]+$/, '').replace(/_+/g, ' ').slice(0, 100),
+          status: 'pending',
+          progress: 0,
+        }));
+        setBatchFiles((prev) => [...prev, ...newItems]);
+        setPhase('batch');
+      }
     },
-    [previewUrl]
+    [batchFiles.length, previewUrl]
   );
+
+  const removeBatchItem = (id: string) => {
+    if (batchUploading) return;
+    setBatchFiles((prev) => {
+      const remaining = prev.filter((it) => it.id !== id);
+      if (remaining.length === 0) {
+        setPhase('select');
+      }
+      return remaining;
+    });
+  };
+
+  const updateBatchItemTitle = (id: string, newTitle: string) => {
+    if (batchUploading) return;
+    setBatchFiles((prev) =>
+      prev.map((it) => (it.id === id ? { ...it, title: newTitle.slice(0, 100) } : it))
+    );
+  };
+
+  const startBatchUpload = async () => {
+    if (batchUploading || batchFiles.length === 0) return;
+    setBatchUploading(true);
+    setError(null);
+
+    const tags = batchGlobalTags
+      .split(/[,#\s]+/)
+      .map((t) => t.trim().replace(/^#+/, '').toLowerCase())
+      .filter(Boolean)
+      .slice(0, 10);
+
+    for (let i = 0; i < batchFiles.length; i++) {
+      const item = batchFiles[i];
+      if (item.status === 'completed') continue;
+
+      setBatchCurrentIndex(i);
+      setBatchFiles((prev) =>
+        prev.map((it, idx) => (idx === i ? { ...it, status: 'uploading', progress: 0 } : it))
+      );
+
+      try {
+        const { data: presigned } = await api.post<Presigned>('/upload/presigned-url', {
+          kind: 'video',
+          fileName: item.file.name,
+          fileType: item.file.type || 'video/mp4',
+          fileSize: item.file.size,
+        });
+
+        await axios.put(presigned.uploadUrl, item.file, {
+          headers: { 'Content-Type': item.file.type || 'video/mp4' },
+          onUploadProgress: (e) => {
+            if (e.total) {
+              const pct = Math.round((e.loaded / e.total) * 100);
+              setBatchFiles((prev) =>
+                prev.map((it, idx) => (idx === i ? { ...it, progress: pct } : it))
+              );
+            }
+          },
+        });
+
+        const { data: videoData } = await api.post<Video>('/upload/complete', {
+          storageKey: presigned.storageKey,
+          title: item.title.trim() || item.file.name.replace(/\.[^.]+$/, ''),
+          description: batchGlobalDesc.trim(),
+          tags,
+          fileSize: item.file.size,
+        });
+
+        setBatchFiles((prev) =>
+          prev.map((it, idx) =>
+            idx === i ? { ...it, status: 'completed', progress: 100, videoId: videoData.id } : it
+          )
+        );
+      } catch (err) {
+        setBatchFiles((prev) =>
+          prev.map((it, idx) =>
+            idx === i ? { ...it, status: 'error', error: errMessage(err, 'Upload failed') } : it
+          )
+        );
+      }
+    }
+
+    setBatchUploading(false);
+    toast('Batch upload completed! វីដេអូទាំងអស់ត្រូវបាន Upload ជោគជ័យ!', 'success');
+  };
 
   const pickThumbnail = useCallback(
     (f: File | null | undefined) => {
@@ -242,6 +363,10 @@ export function UploadPage() {
     setProgress(0);
     setStatusText('');
     setError(null);
+    setBatchFiles([]);
+    setBatchGlobalTags('');
+    setBatchGlobalDesc('');
+    setBatchUploading(false);
     setPhase('select');
   };
 
@@ -290,7 +415,7 @@ export function UploadPage() {
           onDrop={(e) => {
             e.preventDefault();
             setDragging(false);
-            pickFile(e.dataTransfer.files?.[0]);
+            pickFiles(e.dataTransfer.files);
           }}
           className={`mt-6 flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 py-16 text-center transition-colors ${
             dragging
@@ -308,26 +433,220 @@ export function UploadPage() {
             <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
           </svg>
           <p className="mt-4 text-lg font-semibold text-zinc-800 dark:text-zinc-100">
-            Drag and drop a video
+            Drag and drop video(s) here
           </p>
           <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">or</p>
-          <span className="mt-3 inline-flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">
-            Choose video
+          <span className="mt-3 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-brand-600 to-pink-600 hover:from-brand-500 hover:to-pink-500 px-5 py-2.5 text-sm font-bold text-white shadow-md shadow-brand-500/20">
+            <span>📁</span> Choose video(s) / ជ្រើសរើសវីដេអូ
           </span>
-          <p className="mt-4 text-xs text-zinc-400 dark:text-zinc-500">MP4, WebM, or MOV</p>
+          <p className="mt-4 text-xs text-zinc-400 dark:text-zinc-500">
+            គាំទ្រ Upload ច្រើនក្នុងពេលតែមួយ (Batch Multi-Upload) • MP4, WebM, MOV
+          </p>
           <input
             ref={inputRef}
             type="file"
+            multiple
             accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
             className="hidden"
             onChange={(e) => {
-              pickFile(e.target.files?.[0]);
+              pickFiles(e.target.files);
               e.target.value = '';
             }}
           />
         </div>
       )}
 
+      {/* Multi-video Batch Upload View */}
+      {phase === 'batch' && (
+        <div className="mt-6 space-y-6">
+          {/* Header Card */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900 shadow-sm">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-xl">📦</span>
+                <h2 className="text-base font-bold text-zinc-900 dark:text-zinc-50">
+                  Batch Multi-Video Upload ({batchFiles.length} វីដេអូ)
+                </h2>
+              </div>
+              <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                {batchFiles.filter((it) => it.status === 'completed').length} of {batchFiles.length} completed ·{' '}
+                {formatBytes(batchFiles.reduce((acc, it) => acc + it.file.size, 0))} total
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => inputRef.current?.click()}
+                disabled={batchUploading}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-3.5 py-2 text-xs font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-700 disabled:opacity-50 transition"
+              >
+                <span>➕</span>
+                <span>បន្ថែមវីដេអូ (Add More)</span>
+              </button>
+              <button
+                type="button"
+                onClick={reset}
+                disabled={batchUploading}
+                className="rounded-xl px-3 py-2 text-xs font-semibold text-red-500 hover:bg-red-500/10 disabled:opacity-50 transition"
+              >
+                Cancel All
+              </button>
+            </div>
+          </div>
+
+          {/* Global Batch Metadata Card */}
+          <div className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900 space-y-4 shadow-sm">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+              ការកំណត់រួម (Global Settings សម្រាប់វីដេអូទាំងអស់ក្នុង Batch)
+            </h3>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  Tags រួម (Optional)
+                </label>
+                <input
+                  value={batchGlobalTags}
+                  onChange={(e) => setBatchGlobalTags(e.target.value)}
+                  disabled={batchUploading}
+                  placeholder="#khmer #viral #new"
+                  className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  Description រួម (Optional)
+                </label>
+                <input
+                  value={batchGlobalDesc}
+                  onChange={(e) => setBatchGlobalDesc(e.target.value)}
+                  disabled={batchUploading}
+                  placeholder="ការពិពណ៌នារួមសម្រាប់វីដេអូក្នុង Batch នេះ"
+                  className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Video Items List */}
+          <div className="space-y-3">
+            {batchFiles.map((item, idx) => (
+              <div
+                key={item.id}
+                className="rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 shadow-sm transition"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-500/10 text-brand-500 font-bold text-sm">
+                      #{idx + 1}
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <input
+                        value={item.title}
+                        onChange={(e) => updateBatchItemTitle(item.id, e.target.value)}
+                        disabled={batchUploading || item.status === 'completed'}
+                        placeholder="Video Title"
+                        className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-semibold text-zinc-900 outline-none focus:border-brand-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50"
+                      />
+                      <div className="flex items-center gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
+                        <span className="truncate max-w-[200px]">{item.file.name}</span>
+                        <span>•</span>
+                        <span>{formatBytes(item.file.size)}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    {item.status === 'pending' && (
+                      <span className="rounded-full bg-zinc-100 dark:bg-zinc-800 px-2.5 py-1 text-[11px] font-medium text-zinc-600 dark:text-zinc-400">
+                        ⏳ រង់ចាំ (Pending)
+                      </span>
+                    )}
+                    {item.status === 'uploading' && (
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-500/10 px-2.5 py-1 text-[11px] font-bold text-brand-500 animate-pulse">
+                        <Spinner className="h-3 w-3" />
+                        {item.progress}%
+                      </span>
+                    )}
+                    {item.status === 'completed' && (
+                      <div className="flex items-center gap-2">
+                        <span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold text-emerald-500">
+                          ✓ រួចរាល់
+                        </span>
+                        {item.videoId && (
+                          <Link
+                            to={`/watch/${item.videoId}`}
+                            target="_blank"
+                            className="rounded-lg bg-zinc-100 dark:bg-zinc-800 px-2 py-1 text-[11px] font-semibold text-brand-500 hover:underline"
+                          >
+                            Watch ↗
+                          </Link>
+                        )}
+                      </div>
+                    )}
+                    {item.status === 'error' && (
+                      <span className="rounded-full bg-red-500/10 px-2.5 py-1 text-[11px] font-bold text-red-500">
+                        ❌ បរាជ័យ
+                      </span>
+                    )}
+
+                    {!batchUploading && item.status !== 'completed' && (
+                      <button
+                        type="button"
+                        onClick={() => removeBatchItem(item.id)}
+                        className="p-1 rounded-lg text-zinc-400 hover:text-red-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {item.status === 'uploading' && (
+                  <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-brand-500 to-pink-500 transition-all duration-200"
+                      style={{ width: `${item.progress}%` }}
+                    />
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {/* Bottom Action Bar */}
+          <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="text-xs text-zinc-500 dark:text-zinc-400">
+              {batchFiles.filter((it) => it.status === 'completed').length === batchFiles.length ? (
+                <span className="text-emerald-500 font-bold">🎉 បាន Upload វីដេអូទាំងអស់ចប់សព្វគ្រប់!</span>
+              ) : (
+                <span>វីដេអូនឹងត្រូវ Upload ផ្ទាល់ទៅកាន់ Cloudflare R2 ម្តងមួយៗដោយសុវត្ថិភាព។</span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-3 w-full sm:w-auto">
+              <button
+                type="button"
+                onClick={startBatchUpload}
+                disabled={
+                  batchUploading ||
+                  batchFiles.every((it) => it.status === 'completed') ||
+                  batchFiles.length === 0
+                }
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-brand-600 via-pink-600 to-brand-600 hover:from-brand-500 hover:to-pink-500 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-brand-500/25 active:scale-[0.98] transition disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {batchUploading ? <Spinner className="h-4 w-4" /> : <span>🚀</span>}
+                <span>
+                  {batchUploading
+                    ? 'កំពុង Upload វីដេអូ...'
+                    : `Upload All (${batchFiles.filter((it) => it.status !== 'completed').length} វីដេអូ)`}
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Single Video Details / Uploading View */}
       {(phase === 'details' || phase === 'uploading') && file && previewUrl && (
         <div className="mt-6 space-y-6">
           <div className="overflow-hidden rounded-xl bg-black">

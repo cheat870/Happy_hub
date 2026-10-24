@@ -20,8 +20,9 @@ export const authLimiter = rateLimit({
 
 export const uploadLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 40,
+  limit: 300,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
+  skip: (req) => Boolean((req as any).user?.role === 'ADMIN'),
   message: json('Too many upload requests, please try again later'),
 });
