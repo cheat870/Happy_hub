@@ -8,6 +8,9 @@ const sanitizeUrl = (fallback: string) =>
     .transform((val) => {
       if (!val || val.trim() === '') return fallback;
       let trimmed = val.trim().replace(/\/+$/, '');
+      if (trimmed.includes('netlify.app')) {
+        return 'https://happy-hub-1tzq.onrender.com';
+      }
       if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://')) {
         trimmed = `https://${trimmed}`;
       }

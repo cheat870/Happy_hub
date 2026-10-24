@@ -56,7 +56,10 @@ async function generateMagicUploadUrl(caption?: string, defaultFileName?: string
     tags.push(...tagMatches.map((t: string) => t.replace('#', '').toLowerCase()).slice(0, 10));
   }
 
-  const baseUrl = env.FRONTEND_URL || 'https://happy-hub-1tzq.onrender.com';
+  let baseUrl = (env.FRONTEND_URL || 'https://happy-hub-1tzq.onrender.com').replace(/\/+$/, '');
+  if (baseUrl.includes('netlify.app') || baseUrl.includes('localhost')) {
+    baseUrl = 'https://happy-hub-1tzq.onrender.com';
+  }
   if (!adminUser) {
     return { magicUrl: `${baseUrl}/upload`, title, tags };
   }
@@ -675,6 +678,26 @@ export async function registerTelegramWebhook() {
     });
     const data = await res.json();
     console.log('🤖 [Telegram 24/7 Cloud Webhook Registered]:', data);
+
+    // Update default Telegram Chat Menu Button to open HappyHub WebApp directly
+    try {
+      await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/setChatMenuButton`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          menu_button: {
+            type: 'web_app',
+            text: '⚡ HappyHub Web',
+            web_app: {
+              url: 'https://happy-hub-1tzq.onrender.com',
+            },
+          },
+        }),
+      });
+      console.log('🤖 [Telegram WebApp Menu Button Configured to Render]');
+    } catch {
+      // ignore
+    }
   } catch (err) {
     console.error('[Telegram Webhook Registration Failed]', err);
   }
