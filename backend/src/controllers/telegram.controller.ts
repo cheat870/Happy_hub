@@ -369,8 +369,8 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
           disable_web_page_preview: true,
           reply_markup: {
             inline_keyboard: [
-              [{ text: '⚡ បើក Auto-Upload ក្នុង Telegram', web_app: { url: magicUrl } }],
-              [{ text: '🌐 បើកលើ Browser (Chrome/Safari)', url: magicUrl }],
+              [{ text: '⚡ បើក Auto-Upload លើ Website (HappyHub)', url: magicUrl }],
+              [{ text: '🌐 ចូលទំព័រ Upload ផ្ទាល់លើ Website', url: 'https://happy-hub-1tzq.onrender.com/upload' }],
               [{ text: '🗑️ លុបសារនេះចេញ (Delete)', callback_data: 'del_self' }],
             ],
           },
@@ -593,8 +593,8 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
             disable_web_page_preview: true,
             reply_markup: {
               inline_keyboard: [
-                [{ text: '⚡ បើក Auto-Upload ក្នុង Telegram', web_app: { url: magicUrl } }],
-                [{ text: '🌐 បើកលើ Browser (Chrome/Safari)', url: magicUrl }],
+                [{ text: '⚡ បើក Auto-Upload លើ Website (HappyHub)', url: magicUrl }],
+                [{ text: '🌐 ចូលទំព័រ Upload ផ្ទាល់លើ Website', url: 'https://happy-hub-1tzq.onrender.com/upload' }],
                 [{ text: '🗑️ លុបសារនេះចេញ (Delete)', callback_data: 'del_self' }],
               ],
             },
@@ -636,8 +636,8 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
           disable_web_page_preview: true,
           reply_markup: {
             inline_keyboard: [
-              [{ text: '⚡ បើក Auto-Upload ក្នុង Telegram', web_app: { url: magicUrl } }],
-              [{ text: '🌐 បើកលើ Browser', url: magicUrl }],
+              [{ text: '⚡ បើក Auto-Upload លើ Website (HappyHub)', url: magicUrl }],
+              [{ text: '🌐 ចូលទំព័រ Upload ផ្ទាល់លើ Website', url: 'https://happy-hub-1tzq.onrender.com/upload' }],
             ],
           },
           text: `🚀 *ទំព័រ Upload ផ្ទាល់របស់ HappyHub (Admin Auto-Login)*\n\n` +
