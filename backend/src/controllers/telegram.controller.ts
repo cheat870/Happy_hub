@@ -85,6 +85,221 @@ async function generateMagicUploadUrl(caption?: string, defaultFileName?: string
 }
 
 /**
+ * Render Rich Interactive Admin Menus inside Telegram
+ */
+async function renderBotMenu(
+  view: 'main' | 'stats' | 'vip' | 'latest' | 'help',
+  chatId: number | string,
+  messageId?: number,
+  adminName: string = 'Admin'
+) {
+  const { magicUrl } = await generateMagicUploadUrl();
+
+  let text = '';
+  let replyMarkup: any = {};
+
+  if (view === 'main') {
+    text =
+      `👑 *HappyHub VIP & Admin Command Center*\n\n` +
+      `សួស្តី *${adminName}*! សូមជ្រើសរើសមុខងារខាងក្រោមដើម្បីគ្រប់គ្រង HappyHub ឬ Upload វីដេអូ៖\n\n` +
+      `• ⚡ *Auto-Upload:* បើកទំព័រ Upload ដោយ Auto-Login ជា Admin ភ្លាមៗ\n` +
+      `• 📁 *Batch Upload:* Upload វីដេអូច្រើន (5, 10, 20+) ក្នុងពេលតែមួយ\n` +
+      `• 📊 *Stats:* ពិនិត្យស្ថិតិចំនួនវីដេអូ, Views, សមាជិក VIP សរុប\n` +
+      `• 👑 *VIP Orders:* ពិនិត្យ និងអនុម័ត (Approve) ការទូទាត់ KHQR\n` +
+      `• 🎬 *Latest:* មើលបញ្ជីវីដេអូដែលទើបតែបង្ហោះចុងក្រោយ\n\n` +
+      `⚡ _ប្រព័ន្ធដំណើរការ 24/7 នៅលើ Render Cloud & Cloudflare R2_`;
+
+    replyMarkup = {
+      inline_keyboard: [
+        [
+          { text: '⚡ Auto-Upload វីដេអូ', url: magicUrl },
+          { text: '📁 Batch Upload ច្រើន', url: 'https://happy-hub-1tzq.onrender.com/upload' },
+        ],
+        [
+          { text: '📊 ស្ថិតិគេហទំព័រ (Stats)', callback_data: 'menu:stats' },
+          { text: '👑 ពិនិត្យ VIP Orders', callback_data: 'menu:vip' },
+        ],
+        [
+          { text: '🎬 វីដេអូចុងក្រោយ (Latest)', callback_data: 'menu:latest' },
+          { text: '🌐 ចូលកាន់ Website', url: 'https://happy-hub-1tzq.onrender.com' },
+        ],
+        [
+          { text: '💡 ជំនួយ & របៀបប្រើ', callback_data: 'menu:help' },
+          { text: '🗑️ លុបសារ (Delete)', callback_data: 'del_self' },
+        ],
+      ],
+    };
+  } else if (view === 'stats') {
+    const [totalVideos, viewsAgg, totalUsers, vipUsers, pendingVip] = await Promise.all([
+      prisma.video.count(),
+      prisma.video.aggregate({ _sum: { views: true } }),
+      prisma.user.count(),
+      prisma.user.count({ where: { isVip: true } }),
+      prisma.vipOrder.count({ where: { status: 'PENDING' } }),
+    ]);
+    const totalViews = viewsAgg._sum.views || 0;
+
+    text =
+      `📊 *ស្ថិតិគេហទំព័រ HappyHub (Live Analytics)*\n\n` +
+      `🎥 *វីដេអូទាំងអស់:* \`${totalVideos.toLocaleString()}\` វីដេអូ\n` +
+      `👁️ *ចំនួនទស្សនាសរុប:* \`${totalViews.toLocaleString()}\` ដង\n` +
+      `👥 *អ្នកប្រើប្រាស់សរុប:* \`${totalUsers.toLocaleString()}\` នាក់\n` +
+      `👑 *សមាជិក VIP សកម្ម:* \`${vipUsers.toLocaleString()}\` នាក់\n` +
+      `⏳ *VIP កំពុងរង់ចាំអនុម័ត:* \`${pendingVip}\` orders\n\n` +
+      `_ទិន្នន័យផ្ទាល់ពី Neon PostgreSQL Database_`;
+
+    replyMarkup = {
+      inline_keyboard: [
+        [
+          { text: '⚡ Auto-Upload វីដេអូ', url: magicUrl },
+          { text: `👑 ពិនិត្យ VIP (${pendingVip})`, callback_data: 'menu:vip' },
+        ],
+        [
+          { text: '🔄 Refresh ស្ថិតិ', callback_data: 'menu:stats' },
+          { text: '🔙 ត្រឡប់ទៅ Menu មេ', callback_data: 'menu:main' },
+        ],
+      ],
+    };
+  } else if (view === 'vip') {
+    const pendingOrders = await prisma.vipOrder.findMany({
+      where: { status: 'PENDING' },
+      include: { user: true },
+      orderBy: { createdAt: 'desc' },
+      take: 5,
+    });
+
+    if (pendingOrders.length === 0) {
+      text =
+        `👑 *ពិនិត្យការស្នើសុំ VIP (Pending Orders)*\n\n` +
+        `✅ *គ្មានការស្នើសុំ VIP កំពុងរង់ចាំទេ!* (រាល់ការទូទាត់ទាំងអស់ត្រូវបានអនុម័តរួចរាល់)\n\n` +
+        `ពេលមានអ្នកទិញ VIP តាម KHQR ប្រព័ន្ធនឹងផ្ញើសារ Alert មកកាន់ Telegram នេះភ្លាមៗដោយស្វ័យប្រវត្តិ។`;
+
+      replyMarkup = {
+        inline_keyboard: [
+          [
+            { text: '🔄 ពិនិត្យឡើងវិញ', callback_data: 'menu:vip' },
+            { text: '🔙 ត្រឡប់ទៅ Menu មេ', callback_data: 'menu:main' },
+          ],
+        ],
+      };
+    } else {
+      text = `👑 *បញ្ជីការស្នើសុំ VIP កំពុងរង់ចាំ (${pendingOrders.length}):*\n\n`;
+      const keyboardRows: any[] = [];
+
+      for (const order of pendingOrders) {
+        const username = order.user?.username || order.user?.name || 'Unknown';
+        const planName = order.plan;
+        const amount = order.amount;
+        text += `• Order: \`${order.id.slice(0, 8)}\` | User: @${username} | Plan: *${planName}* ($${amount})\n`;
+        keyboardRows.push([
+          { text: `✅ Approve @${username}`, callback_data: `vip_approve:${order.id}` },
+          { text: `❌ Reject`, callback_data: `vip_reject:${order.id}` },
+        ]);
+      }
+
+      keyboardRows.push([
+        { text: '🔄 Refresh', callback_data: 'menu:vip' },
+        { text: '🔙 ត្រឡប់ទៅ Menu មេ', callback_data: 'menu:main' },
+      ]);
+
+      replyMarkup = { inline_keyboard: keyboardRows };
+    }
+  } else if (view === 'latest') {
+    const latestVideos = await prisma.video.findMany({
+      where: { status: 'READY' },
+      orderBy: { createdAt: 'desc' },
+      take: 5,
+      select: { id: true, title: true, views: true, isVipOnly: true },
+    });
+
+    if (latestVideos.length === 0) {
+      text = `🎬 *វីដេអូដែលទើបបង្ហោះចុងក្រោយ*\n\nមិនទាន់មានវីដេអូក្នុងប្រព័ន្ធនៅឡើយទេ។`;
+      replyMarkup = {
+        inline_keyboard: [
+          [
+            { text: '⚡ Auto-Upload វីដេអូដំបូង', url: magicUrl },
+            { text: '🔙 ត្រឡប់ទៅ Menu មេ', callback_data: 'menu:main' },
+          ],
+        ],
+      };
+    } else {
+      text = `🎬 *វីដេអូដែលទើបបង្ហោះចុងក្រោយ ៥ វីដេអូ:*\n\n`;
+      const keyboardRows: any[] = [];
+      for (const v of latestVideos) {
+        const vipTag = v.isVipOnly ? '👑 VIP' : '🆓 Free';
+        text += `• *${v.title.slice(0, 32)}* [${vipTag}] - 👁️ ${v.views} views\n`;
+        keyboardRows.push([
+          { text: `▶️ ${v.title.slice(0, 24)}...`, url: `https://happy-hub-1tzq.onrender.com/watch/${v.id}` },
+        ]);
+      }
+      keyboardRows.push([
+        { text: '⚡ Auto-Upload ថ្មី', url: magicUrl },
+        { text: '🔙 ត្រឡប់ទៅ Menu មេ', callback_data: 'menu:main' },
+      ]);
+      replyMarkup = { inline_keyboard: keyboardRows };
+    }
+  } else if (view === 'help') {
+    text =
+      `💡 *ការណែនាំអំពីរបៀបប្រើប្រាស់ Bot & HappyHub:*\n\n` +
+      `1️⃣ *Upload វីដេអូក្រោម 20 MB:*\n` +
+      `   • ផ្ញើ File វីដេអូ (.mp4, .mov) មកកាន់ Bot នេះផ្ទាល់\n` +
+      `   • ដាក់ Caption ដើម្បីបញ្ជាក់ចំណងជើង និង Tag (ឧទាហរណ៍៖ \`Video #khmer #hd\`)\n` +
+      `   • Bot នឹង Upload ឡើង Cloudflare R2 ដោយស្វ័យប្រវត្តិ!\n\n` +
+      `2️⃣ *Upload វីដេអូធំៗ (ដល់ 500 MB+):*\n` +
+      `   • ចុចលើប៊ូតុង «⚡ Auto-Upload វីដេអូ»\n` +
+      `   • Website នឹងបើកឡើង ហើយ Auto-Login ជា Admin ភ្លាមៗ\n` +
+      `   • ជ្រើសរើស File វីដេអូធំៗ Upload បានលឿនបំផុត\n\n` +
+      `3️⃣ *Batch Multi-Upload (Upload ច្រើនក្នុងពេលតែមួយ):*\n` +
+      `   • លើទំព័រ Upload បងអាចជ្រើសរើស ឬ Drag & Drop ម្ដង 5, 10, 20+ វីដេអូ ហើយចុច Upload All តែម្ដង!\n\n` +
+      `4️⃣ *បញ្ជា Commands លើ Telegram:*\n` +
+      `   • \`/menu\` - មេម៉ឺនុយគ្រប់គ្រង\n` +
+      `   • \`/upload\` - បើកទំព័រ Upload\n` +
+      `   • \`/multiupload\` - Upload ច្រើនក្នុងពេលតែមួយ\n` +
+      `   • \`/stats\` - មើលស្ថិតិគេហទំព័រ\n` +
+      `   • \`/vip\` - ពិនិត្យការស្នើសុំ VIP\n` +
+      `   • \`/latest\` - វីដេអូចុងក្រោយ\n` +
+      `   • \`/web\` - បើកគេហទំព័រ`;
+
+    replyMarkup = {
+      inline_keyboard: [
+        [
+          { text: '⚡ Auto-Upload វីដេអូ', url: magicUrl },
+          { text: '🔙 ត្រឡប់ទៅ Menu មេ', callback_data: 'menu:main' },
+        ],
+      ],
+    };
+  }
+
+  if (messageId) {
+    const editRes = await callTelegram('editMessageText', {
+      chat_id: chatId,
+      message_id: messageId,
+      text,
+      parse_mode: 'Markdown',
+      disable_web_page_preview: true,
+      reply_markup: replyMarkup,
+    });
+    if (!editRes?.ok) {
+      await callTelegram('sendMessage', {
+        chat_id: chatId,
+        text,
+        parse_mode: 'Markdown',
+        disable_web_page_preview: true,
+        reply_markup: replyMarkup,
+      });
+    }
+  } else {
+    await callTelegram('sendMessage', {
+      chat_id: chatId,
+      text,
+      parse_mode: 'Markdown',
+      disable_web_page_preview: true,
+      reply_markup: replyMarkup,
+    });
+  }
+}
+
+/**
  * Handle incoming updates via Telegram Webhook (24/7 on Render)
  */
 export async function handleTelegramWebhook(req: Request, res: Response) {
@@ -133,6 +348,19 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
           chat_id: cb.message.chat.id,
           message_id: cb.message.message_id,
         });
+      }
+      return;
+    }
+
+    // Interactive Menu navigation callback buttons
+    if (data.startsWith('menu:')) {
+      const view = (data.split(':')[1] || 'main') as any;
+      await callTelegram('answerCallbackQuery', {
+        callback_query_id: cb.id,
+      });
+      if (cb.message) {
+        const adminName = cb.from?.first_name || cb.from?.username || 'Admin';
+        await renderBotMenu(view, cb.message.chat.id, cb.message.message_id, adminName);
       }
       return;
     }
@@ -626,9 +854,17 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
       return;
     }
 
-    // Text message response (Commands like /start, /help, /upload, status)
+    // Text message response (Commands like /start, /menu, /help, /upload, /multiupload, /stats, /vip, /latest, /web)
     if (msg.text && chatId) {
-      if (msg.text.startsWith('/upload')) {
+      const t = msg.text.trim();
+      const adminName = msg.from?.first_name || msg.from?.username || 'Admin';
+
+      if (t === '/start' || t === '/menu') {
+        await renderBotMenu('main', chatId, undefined, adminName);
+        return;
+      }
+
+      if (t.startsWith('/upload')) {
         const { magicUrl } = await generateMagicUploadUrl();
         await callTelegram('sendMessage', {
           chat_id: chatId,
@@ -638,6 +874,7 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
             inline_keyboard: [
               [{ text: '⚡ បើក Auto-Upload លើ Website (HappyHub)', url: magicUrl }],
               [{ text: '🌐 ចូលទំព័រ Upload ផ្ទាល់លើ Website', url: 'https://happy-hub-1tzq.onrender.com/upload' }],
+              [{ text: '🔙 ត្រឡប់ទៅ Menu មេ', callback_data: 'menu:main' }],
             ],
           },
           text: `🚀 *ទំព័រ Upload ផ្ទាល់របស់ HappyHub (Admin Auto-Login)*\n\n` +
@@ -648,17 +885,62 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
         return;
       }
 
-      await callTelegram('sendMessage', {
-        chat_id: chatId,
-        parse_mode: 'Markdown',
-        text: `👑 *សួស្តី Admin ${msg.from?.first_name || ''}!* (@${msg.from?.username || 'Admin'})\n\n` +
-          `🤖 *របៀប Upload វីដេអូទៅ HappyHub:*\n` +
-          `• ផ្ញើ File វីដេអូ (.mp4, .mov) មកកាន់ Bot នេះដោយផ្ទាល់\n` +
-          `• អ្នកអាចសរសេរ Caption ភ្ជាប់ដើម្បីដាក់ចំណងជើង និង Tag (ឧទាហរណ៍៖ \`វីដេអូថ្មី #khmer #hd\`)\n` +
-          `• បើ File ធំជាង 20MB ប្រព័ន្ធនឹងផ្តល់ Magic Link ដើម្បី Auto-Upload ភ្លាមៗ (ដល់ 500MB+)\n` +
-          `• វាយពាក្យ \`/upload\` ដើម្បីបើកទំព័រ Upload ដោយស្វ័យប្រវត្តិ\n\n` +
-          `⚡ *ប្រព័ន្ធដំណើរការ 24/7 នៅលើ Render Cloud*`,
-      });
+      if (t.startsWith('/multiupload') || t.startsWith('/batch')) {
+        await callTelegram('sendMessage', {
+          chat_id: chatId,
+          parse_mode: 'Markdown',
+          disable_web_page_preview: true,
+          reply_markup: {
+            inline_keyboard: [
+              [{ text: '📁 បើកទំព័រ Batch Multi-Upload', url: 'https://happy-hub-1tzq.onrender.com/upload' }],
+              [{ text: '🔙 ត្រឡប់ទៅ Menu មេ', callback_data: 'menu:main' }],
+            ],
+          },
+          text: `📁 *មុខងារ Upload វីដេអូច្រើនក្នុងពេលតែមួយ (Batch Multi-Upload)*\n\n` +
+            `• ជ្រើសរើសវីដេអូម្ដង 5, 10, 20+ ក្នុងពេលតែមួយ\n` +
+            `• កែចំណងជើង (Title) ដោយឡែកពីគ្នាតាមចិត្ត\n` +
+            `• របារភាគរយ Live Progress % លើវីដេអូនីមួយៗ!`,
+        });
+        return;
+      }
+
+      if (t.startsWith('/stats')) {
+        await renderBotMenu('stats', chatId, undefined, adminName);
+        return;
+      }
+
+      if (t.startsWith('/vip')) {
+        await renderBotMenu('vip', chatId, undefined, adminName);
+        return;
+      }
+
+      if (t.startsWith('/latest')) {
+        await renderBotMenu('latest', chatId, undefined, adminName);
+        return;
+      }
+
+      if (t.startsWith('/web')) {
+        await callTelegram('sendMessage', {
+          chat_id: chatId,
+          reply_markup: {
+            inline_keyboard: [
+              [{ text: '🌐 បើកគេហទំព័រ HappyHub', url: 'https://happy-hub-1tzq.onrender.com' }],
+              [{ text: '🔙 ត្រឡប់ទៅ Menu មេ', callback_data: 'menu:main' }],
+            ],
+          },
+          text: `🌐 *HappyHub Video Platform:* https://happy-hub-1tzq.onrender.com`,
+        });
+        return;
+      }
+
+      if (t.startsWith('/help')) {
+        await renderBotMenu('help', chatId, undefined, adminName);
+        return;
+      }
+
+      // Any other text message -> Render Main Menu
+      await renderBotMenu('main', chatId, undefined, adminName);
+      return;
     }
   }
 }
@@ -678,6 +960,29 @@ export async function registerTelegramWebhook() {
     });
     const data = await res.json();
     console.log('🤖 [Telegram 24/7 Cloud Webhook Registered]:', data);
+
+    // Register native Telegram Bot Command Menu
+    try {
+      await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/setMyCommands`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          commands: [
+            { command: 'menu', description: '📱 បើកមេម៉ឺនុយគ្រប់គ្រង (Admin Menu)' },
+            { command: 'upload', description: '⚡ បើកទំព័រ Upload វីដេអូ (Auto-Login)' },
+            { command: 'multiupload', description: '📁 Upload វីដេអូច្រើនក្នុងពេលតែមួយ' },
+            { command: 'stats', description: '📊 ស្ថិតិគេហទំព័រ (Stats & Analytics)' },
+            { command: 'vip', description: '👑 ពិនិត្យការស្នើសុំ VIP (Pending Orders)' },
+            { command: 'latest', description: '🎬 មើលវីដេអូដែលទើបបង្ហោះចុងក្រោយ' },
+            { command: 'web', description: '🌐 ចូលមើលគេហទំព័រ HappyHub' },
+            { command: 'help', description: '💡 ជំនួយ និងរបៀបប្រើប្រាស់' },
+          ],
+        }),
+      });
+      console.log('🤖 [Telegram Bot Command List Registered]');
+    } catch {
+      // ignore
+    }
 
     // Update default Telegram Chat Menu Button to open HappyHub WebApp directly
     try {

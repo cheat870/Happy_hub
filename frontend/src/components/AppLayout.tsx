@@ -315,10 +315,11 @@ function UserMenu({ onOpenVipModal }: { onOpenVipModal: () => void }) {
           </button>
 
           {[
-            { to: `/profile/${user.username}`, label: 'Your channel' },
+            { to: `/profile/${user.username}`, label: '👤 Your channel' },
             { to: '/library', label: '📚 Library (Favorites & History)' },
-            ...(isOwnerSocheat(user) ? [{ to: '/dashboard', label: 'Dashboard' }] : []),
-            { to: '/settings', label: 'Settings' },
+            ...(user.role === 'ADMIN' ? [{ to: '/upload', label: '⚡ Upload Video (Batch & Single)' }] : []),
+            ...(isOwnerSocheat(user) ? [{ to: '/dashboard', label: '📊 Creator Dashboard' }] : []),
+            { to: '/settings', label: '⚙️ Settings' },
             ...(user.role === 'ADMIN' ? [{ to: '/admin', label: '👑 Admin panel' }] : []),
           ].map((item) => (
             <Link
@@ -330,6 +331,18 @@ function UserMenu({ onOpenVipModal }: { onOpenVipModal: () => void }) {
               {item.label}
             </Link>
           ))}
+          <a
+            href="https://t.me/happyhub_vip_bot"
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => setOpen(false)}
+            className="flex items-center justify-between px-4 py-2 text-sm font-medium text-sky-600 hover:bg-zinc-100 dark:text-sky-400 dark:hover:bg-zinc-800"
+          >
+            <span>🤖 Telegram VIP Bot</span>
+            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-500 dark:text-sky-400">
+              Open
+            </span>
+          </a>
           {isOwnerSocheat(user) && user.role !== 'ADMIN' && (
             <button
               type="button"
@@ -426,6 +439,74 @@ function SideNav({ className, onOpenVipModal }: { className?: string; onOpenVipM
           </div>
         </div>
       </button>
+
+      {/* Popular Categories Menu */}
+      <div className="my-2 border-t border-zinc-200 dark:border-zinc-800 pt-2">
+        <p className="px-3 pb-1.5 text-[11px] font-black uppercase tracking-wider text-zinc-400 dark:text-zinc-500 flex items-center gap-1">
+          <span>🔥</span> Categories & Tags
+        </p>
+        <div className="grid grid-cols-2 gap-1 px-1">
+          {[
+            { to: '/search?q=khmer', label: '🇰🇭 Khmer' },
+            { to: '/search?q=jav', label: '🇯🇵 JAV HD' },
+            { to: '/search?q=thai', label: '🇹🇭 Thai' },
+            { to: '/search?q=asian', label: '🌸 Asian' },
+            { to: '/search?q=cosplay', label: '🎭 Cosplay' },
+            { to: '/search?q=1080p', label: '⚡ 1080p HD' },
+            { to: '/search?q=milf', label: '👠 MILF' },
+            { to: '/search?q=amateur', label: '🎥 Amateur' },
+          ].map((cat) => (
+            <Link
+              key={cat.to}
+              to={cat.to}
+              className="flex items-center rounded-lg px-2.5 py-1.5 text-xs font-semibold text-zinc-600 hover:bg-brand-50 hover:text-brand-600 dark:text-zinc-400 dark:hover:bg-brand-950/40 dark:hover:text-brand-300 transition"
+            >
+              {cat.label}
+            </Link>
+          ))}
+        </div>
+      </div>
+
+      {/* Admin Quick Tools */}
+      {user?.role === 'ADMIN' && (
+        <div className="my-2 border-t border-zinc-200 dark:border-zinc-800 pt-2">
+          <p className="px-3 pb-1.5 text-[11px] font-black uppercase tracking-wider text-rose-500/80 flex items-center gap-1">
+            <span>👑</span> Admin Tools
+          </p>
+          <div className="space-y-0.5">
+            <NavLink to="/upload" className={navClass}>
+              <svg viewBox="0 0 24 24" className="h-5 w-5 text-rose-500" fill="none" stroke="currentColor" strokeWidth="1.8">
+                <path d="M12 5v10m0-10 4 4m-4-4-4 4M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2" strokeLinejoin="round" />
+              </svg>
+              <span>Batch Upload</span>
+              <span className="ml-auto rounded bg-rose-500/20 px-1.5 py-0.5 text-[9px] font-black text-rose-400">
+                MULTI
+              </span>
+            </NavLink>
+            <NavLink to="/admin" className={navClass}>
+              <svg viewBox="0 0 24 24" className="h-5 w-5 text-amber-500" fill="none" stroke="currentColor" strokeWidth="1.8">
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" strokeLinejoin="round" />
+              </svg>
+              <span>Admin Panel</span>
+            </NavLink>
+            <a
+              href="https://t.me/happyhub_vip_bot"
+              target="_blank"
+              rel="noreferrer"
+              className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-sky-500 hover:bg-sky-50 dark:hover:bg-sky-950/40 transition"
+            >
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">
+                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69a.2.2 0 00-.05-.18c-.06-.05-.14-.03-.21-.02-.09.02-1.49.95-4.22 2.79-.4.27-.76.41-1.08.4-.36-.01-1.04-.2-1.55-.37-.63-.2-1.12-.31-1.08-.66.02-.18.27-.36.75-.55 2.92-1.27 4.86-2.11 5.83-2.51 2.78-1.16 3.35-1.36 3.73-1.36.08 0 .27.02.39.12.1.08.13.19.14.27-.01.06.01.24 0 .38z" />
+              </svg>
+              <span>Telegram VIP Bot</span>
+              <span className="ml-auto rounded bg-sky-500/20 px-1.5 py-0.5 text-[9px] font-black text-sky-400">
+                BOT
+              </span>
+            </a>
+          </div>
+        </div>
+      )}
 
       {user ? (
         <NavLink to={`/profile/${user.username}`} className={navClass}>
