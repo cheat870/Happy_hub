@@ -105,7 +105,6 @@ async function renderBotMenu(
       `• ⚡ *Auto-Upload:* បើកទំព័រ Upload ដោយ Auto-Login ជា Admin ភ្លាមៗ\n` +
       `• 📁 *Batch Upload:* Upload វីដេអូច្រើន (5, 10, 20+) ក្នុងពេលតែមួយ\n` +
       `• 📊 *Stats:* ពិនិត្យស្ថិតិចំនួនវីដេអូ, Views, សមាជិក VIP សរុប\n` +
-      `• 👑 *VIP Orders:* ពិនិត្យ និងអនុម័ត (Approve) ការទូទាត់ KHQR\n` +
       `• 🎬 *Latest:* មើលបញ្ជីវីដេអូដែលទើបតែបង្ហោះចុងក្រោយ\n\n` +
       `⚡ _ប្រព័ន្ធដំណើរការ 24/7 នៅលើ Render Cloud & Cloudflare R2_`;
 
@@ -117,11 +116,7 @@ async function renderBotMenu(
         ],
         [
           { text: '📊 ស្ថិតិគេហទំព័រ (Stats)', callback_data: 'menu:stats' },
-          { text: '👑 ពិនិត្យ VIP Orders', callback_data: 'menu:vip' },
-        ],
-        [
           { text: '🎬 វីដេអូចុងក្រោយ (Latest)', callback_data: 'menu:latest' },
-          { text: '🌐 ចូលកាន់ Website', url: 'https://happy-hub-1tzq.onrender.com' },
         ],
         [
           { text: '💡 ជំនួយ & របៀបប្រើ', callback_data: 'menu:help' },
@@ -152,7 +147,7 @@ async function renderBotMenu(
       inline_keyboard: [
         [
           { text: '⚡ Auto-Upload វីដេអូ', url: magicUrl },
-          { text: `👑 ពិនិត្យ VIP (${pendingVip})`, callback_data: 'menu:vip' },
+          { text: '📁 Batch Upload', url: 'https://happy-hub-1tzq.onrender.com/upload' },
         ],
         [
           { text: '🔄 Refresh ស្ថិតិ', callback_data: 'menu:stats' },
@@ -256,9 +251,7 @@ async function renderBotMenu(
       `   • \`/upload\` - បើកទំព័រ Upload\n` +
       `   • \`/multiupload\` - Upload ច្រើនក្នុងពេលតែមួយ\n` +
       `   • \`/stats\` - មើលស្ថិតិគេហទំព័រ\n` +
-      `   • \`/vip\` - ពិនិត្យការស្នើសុំ VIP\n` +
-      `   • \`/latest\` - វីដេអូចុងក្រោយ\n` +
-      `   • \`/web\` - បើកគេហទំព័រ`;
+      `   • \`/latest\` - វីដេអូចុងក្រោយ`;
 
     replyMarkup = {
       inline_keyboard: [
@@ -909,27 +902,8 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
         return;
       }
 
-      if (t.startsWith('/vip')) {
-        await renderBotMenu('vip', chatId, undefined, adminName);
-        return;
-      }
-
       if (t.startsWith('/latest')) {
         await renderBotMenu('latest', chatId, undefined, adminName);
-        return;
-      }
-
-      if (t.startsWith('/web')) {
-        await callTelegram('sendMessage', {
-          chat_id: chatId,
-          reply_markup: {
-            inline_keyboard: [
-              [{ text: '🌐 បើកគេហទំព័រ HappyHub', url: 'https://happy-hub-1tzq.onrender.com' }],
-              [{ text: '🔙 ត្រឡប់ទៅ Menu មេ', callback_data: 'menu:main' }],
-            ],
-          },
-          text: `🌐 *HappyHub Video Platform:* https://happy-hub-1tzq.onrender.com`,
-        });
         return;
       }
 
@@ -972,9 +946,7 @@ export async function registerTelegramWebhook() {
             { command: 'upload', description: '⚡ បើកទំព័រ Upload វីដេអូ (Auto-Login)' },
             { command: 'multiupload', description: '📁 Upload វីដេអូច្រើនក្នុងពេលតែមួយ' },
             { command: 'stats', description: '📊 ស្ថិតិគេហទំព័រ (Stats & Analytics)' },
-            { command: 'vip', description: '👑 ពិនិត្យការស្នើសុំ VIP (Pending Orders)' },
             { command: 'latest', description: '🎬 មើលវីដេអូដែលទើបបង្ហោះចុងក្រោយ' },
-            { command: 'web', description: '🌐 ចូលមើលគេហទំព័រ HappyHub' },
             { command: 'help', description: '💡 ជំនួយ និងរបៀបប្រើប្រាស់' },
           ],
         }),
