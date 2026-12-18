@@ -181,11 +181,15 @@ export function UploadPage() {
       .filter(Boolean)
       .slice(0, 10);
 
+    let succeeded = 0;
+    let failed = 0;
+
     for (let i = 0; i < batchFiles.length; i++) {
       const item = batchFiles[i];
       if (item.status === 'completed') continue;
 
       if (!item.file.size || item.file.size <= 0) {
+        failed++;
         setBatchFiles((prev) =>
           prev.map((it, idx) =>
             idx === i
@@ -245,6 +249,7 @@ export function UploadPage() {
         });
 
         const createdId = completeRes.video?.id || completeRes.id;
+        succeeded++;
 
         setBatchFiles((prev) =>
           prev.map((it, idx) =>
@@ -252,6 +257,7 @@ export function UploadPage() {
           )
         );
       } catch (err) {
+        failed++;
         setBatchFiles((prev) =>
           prev.map((it, idx) =>
             idx === i ? { ...it, status: 'error', error: errMessage(err, 'Upload failed') } : it
@@ -261,7 +267,13 @@ export function UploadPage() {
     }
 
     setBatchUploading(false);
-    toast('Batch upload finished!', 'success');
+    if (failed === 0 && succeeded > 0) {
+      toast(`🎉 បាន Upload វីដេអូទាំង ${succeeded} ចប់សព្វគ្រប់!`, 'success');
+    } else if (succeeded > 0 && failed > 0) {
+      toast(`Upload ជោគជ័យ ${succeeded} វីដេអូ • បរាជ័យ ${failed} វីដេអូ (សូមមើលមូលហេតុខាងក្រោម)`, 'error');
+    } else if (failed > 0) {
+      toast(`Upload បរាជ័យ ${failed} វីដេអូ — សូមពិនិត្យមូលហេតុក្រោមវីដេអូនីមួយៗ`, 'error');
+    }
   };
 
   const pickThumbnail = useCallback(
