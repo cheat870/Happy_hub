@@ -1,15 +1,26 @@
 import 'dotenv/config';
 import { z } from 'zod';
 
+const LEGACY_RENDER_URL = 'https://happy-hub-1tzq.onrender.com';
+const renderExternalUrl = process.env.RENDER_EXTERNAL_URL?.trim().replace(/\/+$/, '');
+
 const sanitizeUrl = (fallback: string) =>
   z
     .string()
     .optional()
     .transform((val) => {
-      if (!val || val.trim() === '') return fallback;
+      const activeFallback = renderExternalUrl || fallback;
+      if (!val || val.trim() === '') return activeFallback;
       let trimmed = val.trim().replace(/\/+$/, '');
       if (trimmed.includes('netlify.app')) {
-        return 'https://happy-hub-1tzq.onrender.com';
+        return renderExternalUrl || LEGACY_RENDER_URL;
+      }
+      if (
+        renderExternalUrl &&
+        renderExternalUrl !== LEGACY_RENDER_URL &&
+        (trimmed === LEGACY_RENDER_URL || trimmed.includes('localhost'))
+      ) {
+        return renderExternalUrl;
       }
       if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://')) {
         trimmed = `https://${trimmed}`;
@@ -31,7 +42,16 @@ const envSchema = z.object({
     .string()
     .optional()
     .transform((val) => val || process.env.GOOGLE_CLIENT_SE || undefined),
-  GOOGLE_CALLBACK_URL: z.string().optional(),
+  GOOGLE_CALLBACK_URL: z
+    .string()
+    .optional()
+    .transform((val) => {
+      const trimmed = val?.trim();
+      if (renderExternalUrl && (!trimmed || (renderExternalUrl !== LEGACY_RENDER_URL && trimmed.includes(LEGACY_RENDER_URL)))) {
+        return `${renderExternalUrl}/api/auth/google/callback`;
+      }
+      return trimmed || undefined;
+    }),
   CLOUDFLARE_ACCOUNT_ID: z.string().optional(),
   CLOUDFLARE_R2_ACCESS_KEY_ID: z.string().optional(),
   CLOUDFLARE_R2_SECRET_ACCESS_KEY: z.string().optional(),

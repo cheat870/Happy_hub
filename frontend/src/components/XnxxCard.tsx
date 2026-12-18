@@ -39,7 +39,7 @@ export function XnxxCard({ video }: { video: XnxxVideo }) {
               const target = e.currentTarget;
               if (!target.dataset.fallbackTried && video.thumbnailUrl) {
                 target.dataset.fallbackTried = 'true';
-                target.src = `https://happy-hub-1tzq.onrender.com/api/xnxx/proxy-thumb?url=${encodeURIComponent(
+                target.src = `/api/xnxx/proxy-thumb?url=${encodeURIComponent(
                   video.thumbnailUrl
                 )}`;
               }

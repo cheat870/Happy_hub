@@ -118,7 +118,7 @@ async function main() {
     console.log(`VideoHub API listening on http://localhost:${env.PORT}`);
     console.log(`  Google OAuth: ${isGoogleConfigured() ? 'configured' : 'NOT configured (Google login disabled)'}`);
     console.log(`  Cloudflare R2: ${isR2Configured() ? 'configured' : 'NOT configured (uploads disabled)'}`);
-    console.log(`  Telegram Webhook: https://happy-hub-1tzq.onrender.com/telegram/webhook`);
+    console.log(`  Telegram Webhook: ${env.BACKEND_URL}/telegram/webhook`);
     // Register Telegram Webhook on startup
     registerTelegramWebhook().catch((err) => console.error('[Webhook Init Error]', err));
 

@@ -20,8 +20,9 @@ export function createApp() {
   
   const allowedOrigins = [
     env.FRONTEND_URL,
-    'https://happy-hub-1tzq.onrender.com',
-  ].filter(Boolean);
+    env.BACKEND_URL,
+    process.env.RENDER_EXTERNAL_URL,
+  ].filter(Boolean) as string[];
 
   app.use(
     cors({
@@ -61,10 +62,11 @@ export function createApp() {
       const pornhubMatch = req.path.match(/^\/pornhub\/watch\/([a-zA-Z0-9_-]+)/);
       const xnxxMatch = req.path.match(/^\/xnxx\/watch\/([a-zA-Z0-9_-]+)/);
 
+      const baseUrl = env.FRONTEND_URL.replace(/\/+$/, '');
       let title = 'HappyHub - Premium Video Streaming & VIP Club';
       let description = 'Watch the best high-quality videos and exclusive 1080p entertainment on HappyHub.';
-      let imageUrl = 'https://happy-hub-1tzq.onrender.com/play.svg';
-      const fullUrl = `https://happy-hub-1tzq.onrender.com${req.path}`;
+      let imageUrl = `${baseUrl}/play.svg`;
+      const fullUrl = `${baseUrl}${req.path}`;
 
       if (watchMatch) {
         try {

@@ -282,7 +282,7 @@ export const googleCallback = asyncHandler(async (req: Request, res: Response) =
     } else {
       frontendUrl = env.FRONTEND_URL.replace(/\/+$/, '');
       if (frontendUrl.includes('netlify.app')) {
-        frontendUrl = 'https://happy-hub-1tzq.onrender.com';
+        frontendUrl = env.BACKEND_URL.replace(/\/+$/, '');
       }
     }
   }

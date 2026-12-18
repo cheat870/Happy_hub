@@ -45,7 +45,7 @@ export async function sendVipApprovedEmail(to: string, userName: string, planNam
         <p>Admin បានពិនិត្យវិក្កយបត្រ និងអនុម័តកញ្ចប់ <b>${planName}</b> ជូនអ្នករួចរាល់ហើយ!</p>
         <p>ឥឡូវនេះអ្នកអាចទស្សនាវីដេអូកម្រិតច្បាស់ និង Download Full HD 1080p ដោយឥតដែនកំណត់។</p>
         <div style="margin-top: 24px;">
-          <a href="https://happy-hub-1tzq.onrender.com" style="background: #fbbf24; color: #000; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-weight: bold; display: inline-block;">
+          <a href="${env.FRONTEND_URL}" style="background: #fbbf24; color: #000; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-weight: bold; display: inline-block;">
             ចូលទស្សនា HappyHub ឥឡូវនេះ
           </a>
         </div>
@@ -83,7 +83,7 @@ export async function sendVipExpiryWarningEmail(to: string, userName: string, ti
         <p>គណនី VIP របស់អ្នកនឹងផុតកំណត់ក្នុងរយៈពេល <b>${timeLeftStr}</b> (នៅថ្ងៃទី <b>${expiryFormatted}</b>)។</p>
         <p style="color: #fbbf24;">🔔 សូមបន្តសុពលភាពជាមុន ដើម្បីជៀសវាងការខកខាន ឬការបិទគណនីដោយស្វ័យប្រវត្តិ (Auto-Lock)!</p>
         <div style="margin-top: 24px;">
-          <a href="https://happy-hub-1tzq.onrender.com" style="background: #fbbf24; color: #000; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-weight: bold; display: inline-block;">
+          <a href="${env.FRONTEND_URL}" style="background: #fbbf24; color: #000; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-weight: bold; display: inline-block;">
             បន្តសុពលភាព VIP ឥឡូវនេះ
           </a>
         </div>

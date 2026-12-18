@@ -5,7 +5,7 @@ import { formatCount } from '../utils/format';
 export function PornhubCard({ video }: { video: PornhubVideo }) {
   const thumbSrc =
     video.thumbnailUrl && video.thumbnailUrl.includes('phncdn.com') && !video.thumbnailUrl.includes('proxy-thumb')
-      ? `https://happy-hub-1tzq.onrender.com/api/pornhub/proxy-thumb?url=${encodeURIComponent(video.thumbnailUrl)}`
+      ? `/api/pornhub/proxy-thumb?url=${encodeURIComponent(video.thumbnailUrl)}`
       : video.thumbnailUrl;
 
   return (
@@ -21,7 +21,7 @@ export function PornhubCard({ video }: { video: PornhubVideo }) {
               const target = e.currentTarget;
               if (!target.dataset.fallbackTried && video.thumbnailUrl) {
                 target.dataset.fallbackTried = 'true';
-                target.src = `https://happy-hub-1tzq.onrender.com/api/pornhub/proxy-thumb?url=${encodeURIComponent(
+                target.src = `/api/pornhub/proxy-thumb?url=${encodeURIComponent(
                   video.thumbnailUrl
                 )}`;
               }

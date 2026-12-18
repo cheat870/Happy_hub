@@ -98,8 +98,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Full-page redirect for Google OAuth.
   // In Telegram Mini App, uses Telegram.WebApp.openLink so Google doesn't fail on embedded webview passkeys.
   const signInWithGoogle = useCallback(() => {
-    const base = (import.meta.env.VITE_API_URL as string | undefined) || 'https://happy-hub-1tzq.onrender.com/api';
-    const targetUrl = `${base}/auth/google?origin=${encodeURIComponent(window.location.origin)}`;
+    const apiBase = (import.meta.env.VITE_API_URL as string | undefined) || `${window.location.origin}/api`;
+    const targetUrl = `${apiBase.replace(/\/+$/, '')}/auth/google?origin=${encodeURIComponent(window.location.origin)}`;
 
     const tg = (window as any).Telegram?.WebApp;
     if (tg && typeof tg.openLink === 'function') {

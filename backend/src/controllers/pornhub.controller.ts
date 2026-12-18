@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import { asyncHandler } from '../utils/asyncHandler';
+import { env } from '../config/env';
 
 const PH_USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
 
@@ -21,7 +22,7 @@ interface PhVideoRaw {
 function formatPhVideo(v: PhVideoRaw) {
   const id = v.video_id || '';
   const rawThumb = v.default_thumb || v.thumb || '';
-  const baseUrl = process.env.BACKEND_URL || 'https://happy-hub-1tzq.onrender.com';
+  const baseUrl = env.BACKEND_URL.replace(/\/$/, '');
   const thumbnailUrl = rawThumb
     ? `${baseUrl.replace(/\/$/, '')}/api/pornhub/proxy-thumb?url=${encodeURIComponent(rawThumb)}`
     : '';

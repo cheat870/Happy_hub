@@ -10,6 +10,7 @@ import { sendVipApprovedEmail } from '../services/email.service';
 
 const BOT_TOKEN = process.env.BOT_TOKEN || '8858324543:AAGlSpjfb_WP1FXCFjACY42AacRf3qMHdvA';
 const ADMIN_ID = process.env.ADMIN_USER_ID || '1667275809';
+const getPublicAppUrl = () => env.FRONTEND_URL.replace(/\/+$/, '');
 
 /** Helper to call Telegram Bot API safely */
 async function callTelegram(method: string, payload: Record<string, any>): Promise<any> {
@@ -56,10 +57,7 @@ async function generateMagicUploadUrl(caption?: string, defaultFileName?: string
     tags.push(...tagMatches.map((t: string) => t.replace('#', '').toLowerCase()).slice(0, 10));
   }
 
-  let baseUrl = (env.FRONTEND_URL || 'https://happy-hub-1tzq.onrender.com').replace(/\/+$/, '');
-  if (baseUrl.includes('netlify.app') || baseUrl.includes('localhost')) {
-    baseUrl = 'https://happy-hub-1tzq.onrender.com';
-  }
+  const baseUrl = getPublicAppUrl();
   if (!adminUser) {
     return { magicUrl: `${baseUrl}/upload`, title, tags };
   }
@@ -112,7 +110,7 @@ async function renderBotMenu(
       inline_keyboard: [
         [
           { text: '⚡ Auto-Upload វីដេអូ', url: magicUrl },
-          { text: '📁 Batch Upload ច្រើន', url: 'https://happy-hub-1tzq.onrender.com/upload' },
+          { text: '📁 Batch Upload ច្រើន', url: `${getPublicAppUrl()}/upload` },
         ],
         [
           { text: '📊 ស្ថិតិគេហទំព័រ (Stats)', callback_data: 'menu:stats' },
@@ -147,7 +145,7 @@ async function renderBotMenu(
       inline_keyboard: [
         [
           { text: '⚡ Auto-Upload វីដេអូ', url: magicUrl },
-          { text: '📁 Batch Upload', url: 'https://happy-hub-1tzq.onrender.com/upload' },
+          { text: '📁 Batch Upload', url: `${getPublicAppUrl()}/upload` },
         ],
         [
           { text: '🔄 Refresh ស្ថិតិ', callback_data: 'menu:stats' },
@@ -224,7 +222,7 @@ async function renderBotMenu(
         const vipTag = v.isVipOnly ? '👑 VIP' : '🆓 Free';
         text += `• *${v.title.slice(0, 32)}* [${vipTag}] - 👁️ ${v.views} views\n`;
         keyboardRows.push([
-          { text: `▶️ ${v.title.slice(0, 24)}...`, url: `https://happy-hub-1tzq.onrender.com/watch/${v.id}` },
+          { text: `▶️ ${v.title.slice(0, 24)}...`, url: `${getPublicAppUrl()}/watch/${v.id}` },
         ]);
       }
       keyboardRows.push([
@@ -591,7 +589,7 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
           reply_markup: {
             inline_keyboard: [
               [{ text: '⚡ បើក Auto-Upload លើ Website (HappyHub)', url: magicUrl }],
-              [{ text: '🌐 ចូលទំព័រ Upload ផ្ទាល់លើ Website', url: 'https://happy-hub-1tzq.onrender.com/upload' }],
+              [{ text: '🌐 ចូលទំព័រ Upload ផ្ទាល់លើ Website', url: `${getPublicAppUrl()}/upload` }],
               [{ text: '🗑️ លុបសារនេះចេញ (Delete)', callback_data: 'del_self' }],
             ],
           },
@@ -669,7 +667,7 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
             await safeDelete(msg.message_id);
             await safeDelete(progressMsg?.result?.message_id);
 
-            const existingWatchUrl = `https://happy-hub-1tzq.onrender.com/watch/${existingVideo.id}`;
+            const existingWatchUrl = `${getPublicAppUrl()}/watch/${existingVideo.id}`;
 
             const sentDup = await callTelegram('sendMessage', {
               chat_id: chatId,
@@ -767,7 +765,7 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
           },
         });
 
-        const watchUrl = `https://happy-hub-1tzq.onrender.com/watch/${newVideo.id}`;
+        const watchUrl = `${getPublicAppUrl()}/watch/${newVideo.id}`;
 
         // 1. Delete original video message sent by Admin
         await safeDelete(msg.message_id);
@@ -815,7 +813,7 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
             reply_markup: {
               inline_keyboard: [
                 [{ text: '⚡ បើក Auto-Upload លើ Website (HappyHub)', url: magicUrl }],
-                [{ text: '🌐 ចូលទំព័រ Upload ផ្ទាល់លើ Website', url: 'https://happy-hub-1tzq.onrender.com/upload' }],
+                [{ text: '🌐 ចូលទំព័រ Upload ផ្ទាល់លើ Website', url: `${getPublicAppUrl()}/upload` }],
                 [{ text: '🗑️ លុបសារនេះចេញ (Delete)', callback_data: 'del_self' }],
               ],
             },
@@ -835,7 +833,7 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
                 [{ text: '🗑️ លុបសារនេះចេញ (Delete)', callback_data: 'del_self' }],
               ],
             },
-            text: `❌ បរាជ័យក្នុងការ Upload វីដេអូ: ${uploadErr.message || 'Unknown error'}\n\n💡 ព័ត៌មានជំនួយ: Admin អាច Upload វីដេអូធំៗដោយផ្ទាល់នៅលើ HappyHub: https://happy-hub-1tzq.onrender.com/upload`,
+            text: `❌ បរាជ័យក្នុងការ Upload វីដេអូ: ${uploadErr.message || 'Unknown error'}\n\n💡 ព័ត៌មានជំនួយ: Admin អាច Upload វីដេអូធំៗដោយផ្ទាល់នៅលើ HappyHub: ${getPublicAppUrl()}/upload`,
           });
           if (sentErr?.result?.message_id) {
             setTimeout(async () => {
@@ -866,7 +864,7 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
           reply_markup: {
             inline_keyboard: [
               [{ text: '⚡ បើក Auto-Upload លើ Website (HappyHub)', url: magicUrl }],
-              [{ text: '🌐 ចូលទំព័រ Upload ផ្ទាល់លើ Website', url: 'https://happy-hub-1tzq.onrender.com/upload' }],
+              [{ text: '🌐 ចូលទំព័រ Upload ផ្ទាល់លើ Website', url: `${getPublicAppUrl()}/upload` }],
               [{ text: '🔙 ត្រឡប់ទៅ Menu មេ', callback_data: 'menu:main' }],
             ],
           },
@@ -885,7 +883,7 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
           disable_web_page_preview: true,
           reply_markup: {
             inline_keyboard: [
-              [{ text: '📁 បើកទំព័រ Batch Multi-Upload', url: 'https://happy-hub-1tzq.onrender.com/upload' }],
+              [{ text: '📁 បើកទំព័រ Batch Multi-Upload', url: `${getPublicAppUrl()}/upload` }],
               [{ text: '🔙 ត្រឡប់ទៅ Menu មេ', callback_data: 'menu:main' }],
             ],
           },
@@ -921,7 +919,8 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
 
 /** Automatically set Telegram Webhook on startup */
 export async function registerTelegramWebhook() {
-  const webhookUrl = 'https://happy-hub-1tzq.onrender.com/telegram/webhook';
+  const appUrl = getPublicAppUrl();
+  const webhookUrl = `${appUrl}/telegram/webhook`;
   try {
     const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/setWebhook`, {
       method: 'POST',
@@ -966,7 +965,7 @@ export async function registerTelegramWebhook() {
             type: 'web_app',
             text: '⚡ HappyHub Web',
             web_app: {
-              url: 'https://happy-hub-1tzq.onrender.com',
+              url: appUrl,
             },
           },
         }),

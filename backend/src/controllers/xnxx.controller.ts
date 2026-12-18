@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import { asyncHandler } from '../utils/asyncHandler';
+import { env } from '../config/env';
 
 const XNXX_USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
@@ -110,7 +111,7 @@ async function fetchWithFailover(urls: string[]): Promise<{ res: globalThis.Resp
 export const searchXnxx = asyncHandler(async (req: Request, res: Response) => {
   const q = String(req.query.q ?? '').trim() || 'trending';
   const page = Math.max(1, parseInt(String(req.query.page ?? '1'), 10) || 1);
-  const baseUrl = process.env.BACKEND_URL || 'https://happy-hub-1tzq.onrender.com';
+  const baseUrl = env.BACKEND_URL.replace(/\/+$/, '');
 
   const pageIndex = page - 1;
   const targetUrls = [
@@ -161,7 +162,7 @@ export const getVideoById = asyncHandler(async (req: Request, res: Response) => 
     return res.status(400).json({ error: 'Video ID is required' });
   }
 
-  const baseUrl = process.env.BACKEND_URL || 'https://happy-hub-1tzq.onrender.com';
+  const baseUrl = env.BACKEND_URL.replace(/\/+$/, '');
   const embedUrls = [
     `https://www.xnxx.com/embedframe/${encodeURIComponent(id)}`,
     `https://www.xvideos.com/embedframe/${encodeURIComponent(id)}`,
