@@ -8,8 +8,17 @@ import { Spinner } from '../components/ui';
 import { formatBytes } from '../utils/format';
 import type { Video } from '../types';
 
-const VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime'];
+const VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime', 'video/x-matroska', 'video/x-m4v'];
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
+function resolveVideoMimeType(file: File): string {
+  if (VIDEO_TYPES.includes(file.type)) return file.type;
+  const lower = file.name.toLowerCase();
+  if (lower.endsWith('.mov')) return 'video/quicktime';
+  if (lower.endsWith('.webm')) return 'video/webm';
+  if (lower.endsWith('.mkv')) return 'video/x-matroska';
+  return 'video/mp4';
+}
 
 type Phase = 'select' | 'details' | 'uploading' | 'done' | 'batch';
 
@@ -29,13 +38,6 @@ interface Presigned {
   publicUrl: string;
 }
 
-function fileError(file: File): string | null {
-  if (!VIDEO_TYPES.includes(file.type) && !file.name.match(/\.(mp4|webm|mov|mkv)$/i)) {
-    return 'Unsupported format. Please choose an MP4, WebM, or MOV file.';
-  }
-  return null;
-}
-
 export function UploadPage() {
   const { user, loading } = useAuth();
   const { toast } = useToast();
@@ -48,6 +50,8 @@ export function UploadPage() {
   const [duration, setDuration] = useState(0);
   const [thumbnailFile, setThumbnailFile] = useState<File | null>(null);
   const [thumbnailPreview, setThumbnailPreview] = useState<string | null>(null);
+  const [telegramThumbUrl, setTelegramThumbUrl] = useState<string | null>(null);
+  const [telegramMeta, setTelegramMeta] = useState<{ fileName?: string; size?: number; duration?: number } | null>(null);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [tagsInput, setTagsInput] = useState('');
@@ -68,7 +72,6 @@ export function UploadPage() {
   const abortRef = useRef<AbortController | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const thumbInputRef = useRef<HTMLInputElement | null>(null);
-  const autoInputTriggered = useRef(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -76,57 +79,35 @@ export function UploadPage() {
     const urlTags = params.get('tags');
     const urlDesc = params.get('desc') || params.get('description');
     const urlAuto = params.get('auto') === 'true';
+    const urlThumb = params.get('thumb');
+    const urlSize = params.get('size');
+    const urlDuration = params.get('duration');
+    const urlFileName = params.get('fileName');
 
     if (urlTitle) setTitle(urlTitle);
     if (urlTags) setTagsInput(urlTags);
     if (urlDesc) setDescription(urlDesc);
-    if (urlAuto) {
+    if (urlThumb) {
+      setTelegramThumbUrl(urlThumb);
+      setThumbnailPreview(urlThumb);
+    }
+    if (urlSize || urlDuration || urlFileName) {
+      setTelegramMeta({
+        size: urlSize ? Number(urlSize) : undefined,
+        duration: urlDuration ? Number(urlDuration) : undefined,
+        fileName: urlFileName || undefined,
+      });
+    }
+    if (urlAuto || urlThumb) {
       setIsTelegramAuto(true);
-      if (!autoInputTriggered.current) {
-        autoInputTriggered.current = true;
-        const timer = setTimeout(() => {
-          inputRef.current?.click();
-        }, 500);
-        return () => clearTimeout(timer);
-      }
     }
   }, []);
-
-  if (loading) {
-    return (
-      <div className="mx-auto max-w-lg py-24 px-4 text-center">
-        <Spinner className="mx-auto mb-4 h-8 w-8 text-brand-500" />
-        <h2 className="text-lg font-bold text-zinc-900 dark:text-white">កំពុងផ្ទៀងផ្ទាត់ Admin Access...</h2>
-        <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">សូមរង់ចាំបន្តិច ប្រព័ន្ធកំពុងរៀបចំទិន្នន័យ Auto-Upload</p>
-      </div>
-    );
-  }
-
-  if (user?.role !== 'ADMIN') {
-    return (
-      <div className="mx-auto max-w-lg py-20 px-4 text-center">
-        <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-500 text-3xl flex items-center justify-center mx-auto mb-4">
-          🔒
-        </div>
-        <h2 className="text-xl font-bold text-zinc-900 dark:text-white">Admin Only Feature</h2>
-        <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-          មានតែ Admin ប៉ុណ្ណោះដែលអាច Upload វីដេអូទៅកាន់ HappyHub បាន។ (Only Administrators are allowed to upload videos).
-        </p>
-        <Link
-          to="/"
-          className="mt-6 inline-block rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-700"
-        >
-          ត្រឡប់ទៅកាន់ទំព័រដើម (Back to Home)
-        </Link>
-      </div>
-    );
-  }
 
   useEffect(
     () => () => {
       abortRef.current?.abort();
       if (previewUrl) URL.revokeObjectURL(previewUrl);
-      if (thumbnailPreview) URL.revokeObjectURL(thumbnailPreview);
+      if (thumbnailPreview && thumbnailPreview.startsWith('blob:')) URL.revokeObjectURL(thumbnailPreview);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []
@@ -139,12 +120,12 @@ export function UploadPage() {
       const validFiles: File[] = [];
       for (let i = 0; i < fileList.length; i++) {
         const f = fileList[i];
-        if (VIDEO_TYPES.includes(f.type) || f.name.match(/\.(mp4|webm|mov|mkv)$/i)) {
+        if (VIDEO_TYPES.includes(f.type) || f.name.match(/\.(mp4|webm|mov|mkv|m4v)$/i)) {
           validFiles.push(f);
         }
       }
       if (validFiles.length === 0) {
-        setError('Unsupported format. Please choose MP4, WebM, or MOV files.');
+        setError('Unsupported format. Please choose MP4, WebM, MOV, or MKV files.');
         return;
       }
 
@@ -204,32 +185,58 @@ export function UploadPage() {
       const item = batchFiles[i];
       if (item.status === 'completed') continue;
 
+      if (!item.file.size || item.file.size <= 0) {
+        setBatchFiles((prev) =>
+          prev.map((it, idx) =>
+            idx === i
+              ? {
+                  ...it,
+                  status: 'error',
+                  error: 'File ទំហំ 0 Bytes (ឯកសារទទេ ឬមិនទាន់ Download ចប់ពេញលេញក្នុងកុំព្យូទ័រ)',
+                }
+              : it
+          )
+        );
+        continue;
+      }
+
       setBatchCurrentIndex(i);
       setBatchFiles((prev) =>
-        prev.map((it, idx) => (idx === i ? { ...it, status: 'uploading', progress: 0 } : it))
+        prev.map((it, idx) => (idx === i ? { ...it, status: 'uploading', progress: 0, error: undefined } : it))
       );
+
+      const contentType = resolveVideoMimeType(item.file);
 
       try {
         const { data: presigned } = await api.post<Presigned>('/upload/presigned-url', {
           kind: 'video',
           fileName: item.file.name,
-          fileType: item.file.type || 'video/mp4',
+          fileType: contentType,
           fileSize: item.file.size,
         });
 
-        await axios.put(presigned.uploadUrl, item.file, {
-          headers: { 'Content-Type': item.file.type || 'video/mp4' },
-          onUploadProgress: (e) => {
-            if (e.total) {
-              const pct = Math.round((e.loaded / e.total) * 100);
-              setBatchFiles((prev) =>
-                prev.map((it, idx) => (idx === i ? { ...it, progress: pct } : it))
-              );
-            }
-          },
-        });
+        try {
+          await axios.put(presigned.uploadUrl, item.file, {
+            headers: { 'Content-Type': contentType },
+            onUploadProgress: (e) => {
+              if (e.total) {
+                const pct = Math.round((e.loaded / e.total) * 100);
+                setBatchFiles((prev) =>
+                  prev.map((it, idx) => (idx === i ? { ...it, progress: pct } : it))
+                );
+              }
+            },
+          });
+        } catch (r2Err) {
+          if (axios.isAxiosError(r2Err) && !r2Err.response) {
+            throw new Error(
+              `មិនអាច Upload ទៅ Cloudflare R2 បាន (CORS Blocked លើ Domain ${window.location.origin}) — សូមបន្ថែម Domain នេះក្នុង Cloudflare R2 Bucket CORS Policy!`
+            );
+          }
+          throw r2Err;
+        }
 
-        const { data: videoData } = await api.post<Video>('/upload/complete', {
+        const { data: completeRes } = await api.post<{ video?: Video } & Video>('/upload/complete', {
           storageKey: presigned.storageKey,
           title: item.title.trim() || item.file.name.replace(/\.[^.]+$/, ''),
           description: batchGlobalDesc.trim(),
@@ -237,9 +244,11 @@ export function UploadPage() {
           fileSize: item.file.size,
         });
 
+        const createdId = completeRes.video?.id || completeRes.id;
+
         setBatchFiles((prev) =>
           prev.map((it, idx) =>
-            idx === i ? { ...it, status: 'completed', progress: 100, videoId: videoData.id } : it
+            idx === i ? { ...it, status: 'completed', progress: 100, videoId: createdId } : it
           )
         );
       } catch (err) {
@@ -252,7 +261,7 @@ export function UploadPage() {
     }
 
     setBatchUploading(false);
-    toast('Batch upload completed! វីដេអូទាំងអស់ត្រូវបាន Upload ជោគជ័យ!', 'success');
+    toast('Batch upload finished!', 'success');
   };
 
   const pickThumbnail = useCallback(
@@ -263,7 +272,7 @@ export function UploadPage() {
         setError('Thumbnail must be a JPEG, PNG, or WebP image.');
         return;
       }
-      if (thumbnailPreview) URL.revokeObjectURL(thumbnailPreview);
+      if (thumbnailPreview && thumbnailPreview.startsWith('blob:')) URL.revokeObjectURL(thumbnailPreview);
       setThumbnailFile(f);
       setThumbnailPreview(URL.createObjectURL(f));
     },
@@ -271,47 +280,62 @@ export function UploadPage() {
   );
 
   const getPresigned = async (kind: 'video' | 'thumbnail', f: File): Promise<Presigned> => {
+    const contentType = kind === 'video' ? resolveVideoMimeType(f) : f.type;
     const { data } = await api.post<Presigned>('/upload/presigned-url', {
       kind,
       fileName: f.name,
-      fileType: f.type,
+      fileType: contentType,
       fileSize: f.size,
     });
     return data;
   };
 
-  const putToR2 = async (uploadUrl: string, f: File, onProgress: (pct: number) => void) => {
+  const putToR2 = async (uploadUrl: string, f: File, contentType: string, onProgress: (pct: number) => void) => {
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
-    await axios.put(uploadUrl, f, {
-      headers: { 'Content-Type': f.type },
-      onUploadProgress: (e) => {
-        if (e.total) onProgress(Math.round((e.loaded / e.total) * 100));
-        else onProgress(0);
-      },
-      signal: controller.signal,
-    });
+    try {
+      await axios.put(uploadUrl, f, {
+        headers: { 'Content-Type': contentType },
+        onUploadProgress: (e) => {
+          if (e.total) onProgress(Math.round((e.loaded / e.total) * 100));
+          else onProgress(0);
+        },
+        signal: controller.signal,
+      });
+    } catch (r2Err) {
+      if (axios.isAxiosError(r2Err) && !r2Err.response && !controller.signal.aborted) {
+        throw new Error(
+          `មិនអាច Upload ទៅ Cloudflare R2 បាន (CORS Blocked លើ Domain ${window.location.origin}) — សូមបន្ថែម Domain នេះក្នុង Cloudflare R2 CORS Policy!`
+        );
+      }
+      throw r2Err;
+    }
   };
 
   const post = async () => {
     if (!file || !previewUrl) return;
+    if (!file.size || file.size <= 0) {
+      setError('File ទំហំ 0 Bytes (ឯកសារទទេ ឬមិនទាន់ Download ចប់ពេញលេញ)');
+      return;
+    }
     setError(null);
     setSubmitting(true);
     setPhase('uploading');
     try {
       setStatusText('Preparing upload…');
       setProgress(0);
+      const videoContentType = resolveVideoMimeType(file);
       const video = await getPresigned('video', file);
 
       setStatusText('Uploading video…');
-      await putToR2(video.uploadUrl, file, (pct) => setProgress(pct));
+      await putToR2(video.uploadUrl, file, videoContentType, (pct) => setProgress(pct));
 
-      let thumbnailUrl: string | undefined;
+      let thumbnailUrl: string | undefined = telegramThumbUrl || undefined;
       if (thumbnailFile) {
         setStatusText('Uploading thumbnail…');
         const thumb = await getPresigned('thumbnail', thumbnailFile);
-        await putToR2(thumb.uploadUrl, thumbnailFile, () => undefined);
+        await putToR2(thumb.uploadUrl, thumbnailFile, thumbnailFile.type, () => undefined);
         thumbnailUrl = thumb.publicUrl;
       }
 
@@ -322,7 +346,7 @@ export function UploadPage() {
         .filter(Boolean)
         .slice(0, 10);
 
-      const { data } = await api.post<Video>('/upload/complete', {
+      const { data } = await api.post<{ video?: Video } & Video>('/upload/complete', {
         storageKey: video.storageKey,
         title: title.trim(),
         description: description.trim(),
@@ -332,9 +356,10 @@ export function UploadPage() {
         fileSize: file.size,
       });
 
+      const createdId = data.video?.id || data.id;
       setPhase('done');
       toast('Video published!', 'success');
-      navigate(`/watch/${data.id}`, { replace: true });
+      navigate(`/watch/${createdId}`, { replace: true });
     } catch (err) {
       if (abortRef.current?.signal.aborted) {
         setError('Upload cancelled.');
@@ -351,11 +376,11 @@ export function UploadPage() {
   const reset = () => {
     abortRef.current?.abort();
     if (previewUrl) URL.revokeObjectURL(previewUrl);
-    if (thumbnailPreview) URL.revokeObjectURL(thumbnailPreview);
+    if (thumbnailPreview && thumbnailPreview.startsWith('blob:')) URL.revokeObjectURL(thumbnailPreview);
     setFile(null);
     setPreviewUrl(null);
     setThumbnailFile(null);
-    setThumbnailPreview(null);
+    setThumbnailPreview(telegramThumbUrl);
     setTitle('');
     setDescription('');
     setTagsInput('');
@@ -380,7 +405,35 @@ export function UploadPage() {
     }
   }, [isTelegramAuto, file, previewUrl, phase, submitting, autoStarting]);
 
-  if (!user) return null;
+  if (loading) {
+    return (
+      <div className="mx-auto max-w-lg py-24 px-4 text-center">
+        <Spinner className="mx-auto mb-4 h-8 w-8 text-brand-500" />
+        <h2 className="text-lg font-bold text-zinc-900 dark:text-white">កំពុងផ្ទៀងផ្ទាត់ Admin Access...</h2>
+        <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">សូមរង់ចាំបន្តិច ប្រព័ន្ធកំពុងរៀបចំទិន្នន័យ Auto-Upload</p>
+      </div>
+    );
+  }
+
+  if (user?.role !== 'ADMIN') {
+    return (
+      <div className="mx-auto max-w-lg py-20 px-4 text-center">
+        <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-500 text-3xl flex items-center justify-center mx-auto mb-4">
+          🔒
+        </div>
+        <h2 className="text-xl font-bold text-zinc-900 dark:text-white">Admin Only Feature</h2>
+        <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+          មានតែ Admin ប៉ុណ្ណោះដែលអាច Upload វីដេអូទៅកាន់ HappyHub បាន។ (Only Administrators are allowed to upload videos).
+        </p>
+        <Link
+          to="/"
+          className="mt-6 inline-block rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-700"
+        >
+          ត្រឡប់ទៅកាន់ទំព័រដើម (Back to Home)
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-8 pb-28 md:pb-10">
@@ -389,21 +442,89 @@ export function UploadPage() {
         Upload a video directly to our storage. MP4, WebM, or MOV.
       </p>
 
-      {isTelegramAuto && (
-        <div className="mt-4 mb-2 flex items-center gap-3 rounded-2xl border border-brand-500/30 bg-brand-500/10 p-4 text-brand-600 dark:text-brand-400">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-500/20 text-xl font-bold">
-            ⚡
-          </div>
-          <div>
-            <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-              របៀប Telegram Auto-Upload សកម្ម (Admin Verified)
-            </h3>
-            <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-400">
-              ចំណងជើង និង Tags ត្រូវបានភ្ជាប់ពី Telegram រួចជាស្រេច។ ពេលជ្រើសរើស File វីដេអូរួច ប្រព័ន្ធនឹង Auto-Upload ឡើង R2 ភ្លាមៗ!
-            </p>
+      {(isTelegramAuto || telegramThumbUrl) && (
+        <div className="mt-4 mb-2 rounded-2xl border border-brand-500/30 bg-brand-500/10 p-4 text-brand-600 dark:text-brand-400 shadow-sm">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+            {telegramThumbUrl ? (
+              <div className="relative h-24 w-40 shrink-0 overflow-hidden rounded-xl border border-brand-500/30 bg-black shadow-md">
+                <img
+                  src={telegramThumbUrl}
+                  alt={title || 'Telegram Thumbnail'}
+                  className="h-full w-full object-cover"
+                />
+                <span className="absolute bottom-1 right-1 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                  Telegram
+                </span>
+              </div>
+            ) : (
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand-500/20 text-xl font-bold">
+                ⚡
+              </div>
+            )}
+
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                  ⚡ របៀប Telegram Auto-Upload សកម្ម (Admin Verified)
+                </h3>
+                {telegramThumbUrl && (
+                  <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-500 border border-emerald-500/30">
+                    🖼️ ទាញរូបភាពពី Telegram រួចរាល់
+                  </span>
+                )}
+              </div>
+
+              {(title || telegramMeta?.fileName || telegramMeta?.size) && (
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-700 dark:text-zinc-300">
+                  {title && (
+                    <span className="font-semibold truncate max-w-xs">🎬 {title}</span>
+                  )}
+                  {telegramMeta?.size ? (
+                    <span className="rounded bg-zinc-200/70 dark:bg-zinc-800 px-1.5 py-0.5 text-[11px] font-medium">
+                      📦 {formatBytes(telegramMeta.size)}
+                    </span>
+                  ) : null}
+                  {telegramMeta?.duration ? (
+                    <span className="rounded bg-zinc-200/70 dark:bg-zinc-800 px-1.5 py-0.5 text-[11px] font-medium">
+                      ⏱️ {telegramMeta.duration}s
+                    </span>
+                  ) : null}
+                </div>
+              )}
+
+              <p className="mt-1.5 text-xs text-zinc-600 dark:text-zinc-400">
+                {telegramThumbUrl
+                  ? 'រូបភាព Thumbnail ចំណងជើង និង Tags ត្រូវបានទាញពី Telegram រួចជាស្រេច។ ពេលជ្រើសរើស File វីដេអូរួច ប្រព័ន្ធនឹង Auto-Upload ឡើង R2 ភ្លាមៗ!'
+                  : 'ចំណងជើង និង Tags ត្រូវបានភ្ជាប់ពី Telegram រួចជាស្រេច។ ពេលជ្រើសរើស File វីដេអូរួច ប្រព័ន្ធនឹង Auto-Upload ឡើង R2 ភ្លាមៗ!'}
+              </p>
+
+              {phase === 'select' && (
+                <button
+                  type="button"
+                  onClick={() => inputRef.current?.click()}
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-500 px-3.5 py-2 text-xs font-bold text-white shadow transition active:scale-95"
+                >
+                  <span>📁</span>
+                  <span>ជ្រើសរើស File វីដេអូនេះដើម្បី Upload ភ្លាមៗ</span>
+                </button>
+              )}
+            </div>
           </div>
         </div>
       )}
+
+      {/* Always keep video file input mounted so Add More works in both select and batch phases */}
+      <input
+        ref={inputRef}
+        type="file"
+        multiple
+        accept="video/mp4,video/webm,video/quicktime,video/x-matroska,.mp4,.webm,.mov,.mkv,.m4v"
+        className="hidden"
+        onChange={(e) => {
+          pickFiles(e.target.files);
+          e.target.value = '';
+        }}
+      />
 
       {phase === 'select' && (
         <div
@@ -442,17 +563,6 @@ export function UploadPage() {
           <p className="mt-4 text-xs text-zinc-400 dark:text-zinc-500">
             គាំទ្រ Upload ច្រើនក្នុងពេលតែមួយ (Batch Multi-Upload) • MP4, WebM, MOV
           </p>
-          <input
-            ref={inputRef}
-            type="file"
-            multiple
-            accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
-            className="hidden"
-            onChange={(e) => {
-              pickFiles(e.target.files);
-              e.target.value = '';
-            }}
-          />
         </div>
       )}
 
@@ -609,6 +719,18 @@ export function UploadPage() {
                     />
                   </div>
                 )}
+
+                {item.status === 'error' && item.error && (
+                  <p className="mt-2 rounded-lg bg-red-500/10 px-3 py-1.5 text-[11px] font-medium text-red-400 border border-red-500/20">
+                    ⚠️ {item.error}
+                  </p>
+                )}
+
+                {item.file.size === 0 && item.status === 'pending' && (
+                  <p className="mt-2 rounded-lg bg-amber-500/10 px-3 py-1.5 text-[11px] font-medium text-amber-400 border border-amber-500/20">
+                    ⚠️ File នេះមានទំហំ 0 Bytes (សូមពិនិត្យថាឯកសារ Download ចប់ពេញលេញឬនៅ)
+                  </p>
+                )}
               </div>
             ))}
           </div>
@@ -745,9 +867,10 @@ export function UploadPage() {
                   <button
                     type="button"
                     onClick={() => {
-                      URL.revokeObjectURL(thumbnailPreview);
+                      if (thumbnailPreview.startsWith('blob:')) URL.revokeObjectURL(thumbnailPreview);
                       setThumbnailFile(null);
                       setThumbnailPreview(null);
+                      setTelegramThumbUrl(null);
                     }}
                     className="rounded-lg px-3 py-1.5 text-xs font-medium text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
                   >

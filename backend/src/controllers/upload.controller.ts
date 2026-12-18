@@ -23,7 +23,7 @@ const KINDS = {
 type Kind = keyof typeof KINDS;
 
 const MIME_BY_KIND: Record<Kind, string[]> = {
-  video: ['video/mp4', 'video/webm', 'video/quicktime'],
+  video: ['video/mp4', 'video/webm', 'video/quicktime', 'video/x-matroska', 'video/x-m4v'],
   thumbnail: ['image/jpeg', 'image/png', 'image/webp'],
   avatar: ['image/jpeg', 'image/png', 'image/webp'],
   receipt: ['image/jpeg', 'image/png', 'image/webp'],
@@ -107,7 +107,8 @@ export const completeUpload = [
 
     if (body.thumbnailUrl) {
       const base = publicUrlFor('').replace(/\/+$/, '');
-      if (!body.thumbnailUrl.startsWith(`${base}/thumbnails/${req.user!.id}/`)) {
+      const allowedPrefix = req.user!.role === 'ADMIN' ? `${base}/thumbnails/` : `${base}/thumbnails/${req.user!.id}/`;
+      if (!body.thumbnailUrl.startsWith(allowedPrefix)) {
         throw new ApiError(400, 'Thumbnail must be uploaded through the upload endpoint');
       }
     }

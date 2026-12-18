@@ -30,10 +30,44 @@ async function callTelegram(method: string, payload: Record<string, any>): Promi
 const processedUpdates = new Set<string>();
 
 /**
- * Generate a secure Magic Upload URL with temporary JWT token, pre-filled Title and Tags.
+ * Upload a Telegram message's video thumbnail (always tiny, <100KB) to R2
+ * so even >20MB videos can show and auto-attach their thumbnail on /upload.
+ */
+async function uploadTelegramThumbToR2(videoObj: any, adminUserId: string): Promise<string | undefined> {
+  const thumbFileId = videoObj?.thumbnail?.file_id || videoObj?.thumb?.file_id;
+  if (!thumbFileId || !isR2Configured()) return undefined;
+  try {
+    const thumbInfo = await callTelegram('getFile', { file_id: thumbFileId });
+    const thumbPath = thumbInfo?.result?.file_path;
+    if (!thumbPath) return undefined;
+    const thumbRes = await fetch(`https://api.telegram.org/file/bot${BOT_TOKEN}/${thumbPath}`);
+    if (!thumbRes.ok) return undefined;
+    const thumbBuf = Buffer.from(await thumbRes.arrayBuffer());
+    const thumbKey = `thumbnails/${adminUserId}/${crypto.randomUUID()}-tg-thumb.jpg`;
+    await getR2Client().send(
+      new PutObjectCommand({
+        Bucket: r2Bucket(),
+        Key: thumbKey,
+        Body: thumbBuf,
+        ContentType: 'image/jpeg',
+      })
+    );
+    return publicUrlFor(thumbKey);
+  } catch (err) {
+    console.warn('[Telegram Magic Thumb Upload Error]', err);
+    return undefined;
+  }
+}
+
+/**
+ * Generate a secure Magic Upload URL with temporary JWT token, pre-filled Title, Tags, and Thumbnail.
  * Enables 1-click Auto-Upload to HappyHub directly from Telegram.
  */
-async function generateMagicUploadUrl(caption?: string, defaultFileName?: string): Promise<{ magicUrl: string; title: string; tags: string[] }> {
+async function generateMagicUploadUrl(
+  caption?: string,
+  defaultFileName?: string,
+  videoObj?: any
+): Promise<{ magicUrl: string; manualUrl: string; title: string; tags: string[]; thumbUrl?: string }> {
   let adminUser = await prisma.user.findFirst({
     where: { role: 'ADMIN' },
     orderBy: { createdAt: 'asc' },
@@ -59,8 +93,10 @@ async function generateMagicUploadUrl(caption?: string, defaultFileName?: string
 
   const baseUrl = getPublicAppUrl();
   if (!adminUser) {
-    return { magicUrl: `${baseUrl}/upload`, title, tags };
+    return { magicUrl: `${baseUrl}/upload`, manualUrl: `${baseUrl}/upload`, title, tags };
   }
+
+  const thumbUrl = videoObj ? await uploadTelegramThumbToR2(videoObj, adminUser.id) : undefined;
 
   const token = jwt.sign(
     { userId: adminUser.id, role: adminUser.role },
@@ -68,17 +104,25 @@ async function generateMagicUploadUrl(caption?: string, defaultFileName?: string
     { expiresIn: '2h' }
   );
 
-  const queryParams = new URLSearchParams({
+  const baseParams = new URLSearchParams({
     token,
     title,
     tags: tags.join(','),
-    auto: 'true',
   });
+  if (thumbUrl) baseParams.set('thumb', thumbUrl);
+  if (videoObj?.file_size) baseParams.set('size', String(videoObj.file_size));
+  if (videoObj?.duration) baseParams.set('duration', String(videoObj.duration));
+  if (videoObj?.file_name) baseParams.set('fileName', String(videoObj.file_name));
+
+  const autoParams = new URLSearchParams(baseParams);
+  autoParams.set('auto', 'true');
 
   return {
-    magicUrl: `${baseUrl}/upload?${queryParams.toString()}`,
+    magicUrl: `${baseUrl}/upload?${autoParams.toString()}`,
+    manualUrl: `${baseUrl}/upload?${baseParams.toString()}`,
     title,
     tags,
+    thumbUrl,
   };
 }
 
@@ -580,7 +624,7 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
         const mb = (fileSize / (1024 * 1024)).toFixed(1);
 
         // Do NOT delete original video or message when > 20MB (not uploaded yet)
-        const { magicUrl, title: videoTitle } = await generateMagicUploadUrl(msg.caption, videoObj.file_name);
+        const { magicUrl, manualUrl, title: videoTitle, thumbUrl } = await generateMagicUploadUrl(msg.caption, videoObj.file_name, videoObj);
 
         await callTelegram('sendMessage', {
           chat_id: chatId,
@@ -589,7 +633,7 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
           reply_markup: {
             inline_keyboard: [
               [{ text: '⚡ បើក Auto-Upload លើ Website (HappyHub)', url: magicUrl }],
-              [{ text: '🌐 ចូលទំព័រ Upload ផ្ទាល់លើ Website', url: `${getPublicAppUrl()}/upload` }],
+              [{ text: '🌐 ចូលទំព័រ Upload ផ្ទាល់លើ Website', url: manualUrl }],
               [{ text: '🗑️ លុបសារនេះចេញ (Delete)', callback_data: 'del_self' }],
             ],
           },
@@ -597,6 +641,7 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
             `Telegram Bot API កំណត់ការទាញយកត្រឹមតែ *20 MB* ចុះក្រោមប៉ុណ្ណោះ ដូច្នេះ Bot មិនទាន់អាច Auto-Upload ដោយផ្ទាល់បានទេ (រក្សាទុក File វីដេអូដើមនៅដដែល មិនលុបឡើយ)។\n\n` +
             `🚀 *ប្រព័ន្ធ Magic Auto-Upload ត្រៀមរួចជាស្រេច:*\n` +
             `• ចំណងជើង: «*${videoTitle}*» (Auto-filled)\n` +
+            (thumbUrl ? `• រូបភាព Thumbnail: ✅ ទាញរួចរាល់ (Auto-attached on Website)\n` : '') +
             `• សិទ្ធិ Admin: Auto-Login (មិនបាច់វាយលេខសម្ងាត់)\n` +
             `• គាំទ្រទំហំវីដេអូ: រហូតដល់ *500 MB+* ផ្ទាល់ទៅកាន់ Cloudflare R2!\n\n` +
             `👉 *សូមចុចប៊ូតុងខាងក្រោមដើម្បី Auto-Upload ភ្លាមៗ (សារនេះមិនលុបស្វ័យប្រវត្តិទេ ដើម្បីឱ្យ Admin អាចចុច Upload បានគ្រប់ពេល):*`,
@@ -804,7 +849,7 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
         await safeDelete(progressMsg?.result?.message_id);
 
         if (uploadErr.message === 'FILE_TOO_BIG' || uploadErr.message?.toLowerCase().includes('too big')) {
-          const { magicUrl, title: videoTitle } = await generateMagicUploadUrl(msg.caption, videoObj.file_name);
+          const { magicUrl, manualUrl, title: videoTitle, thumbUrl } = await generateMagicUploadUrl(msg.caption, videoObj.file_name, videoObj);
 
           await callTelegram('sendMessage', {
             chat_id: chatId,
@@ -813,7 +858,7 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
             reply_markup: {
               inline_keyboard: [
                 [{ text: '⚡ បើក Auto-Upload លើ Website (HappyHub)', url: magicUrl }],
-                [{ text: '🌐 ចូលទំព័រ Upload ផ្ទាល់លើ Website', url: `${getPublicAppUrl()}/upload` }],
+                [{ text: '🌐 ចូលទំព័រ Upload ផ្ទាល់លើ Website', url: manualUrl }],
                 [{ text: '🗑️ លុបសារនេះចេញ (Delete)', callback_data: 'del_self' }],
               ],
             },
@@ -821,6 +866,7 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
               `Telegram Bot API មិនអនុញ្ញាតឱ្យ Bot ទាញយក File ធំជាង 20 MB ឡើយ (File ដើមរក្សាទុកដដែល មិនលុបទេ)។\n\n` +
               `🚀 *ប្រព័ន្ធ Magic Auto-Upload ត្រៀមរួចជាស្រេច:*\n` +
               `• ចំណងជើង: «*${videoTitle}*» (Auto-filled)\n` +
+              (thumbUrl ? `• រូបភាព Thumbnail: ✅ ទាញរួចរាល់ (Auto-attached on Website)\n` : '') +
               `• Auto-Login ជា Admin ដោយស្វ័យប្រវត្តិ\n` +
               `• គាំទ្រ File ធំៗរហូតដល់ *500 MB+* ផ្ទាល់ទៅកាន់ Cloudflare R2!\n\n` +
               `👉 *ចុចប៊ូតុងខាងក្រោមដើម្បី Auto-Upload ទៅ HappyHub ភ្លាមៗ (សារនេះមិនលុបស្វ័យប្រវត្តិទេ):*`,
