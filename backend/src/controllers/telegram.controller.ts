@@ -372,17 +372,26 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
       return;
     }
 
-    // Instant delete message button
-    if (data === 'del_self') {
+    // Instant delete message button (optionally also deletes original video message)
+    if (data === 'del_self' || data.startsWith('del_both:')) {
       await callTelegram('answerCallbackQuery', {
         callback_query_id: cb.id,
-        text: '🗑️ បានលុបសាររួចរាល់',
+        text: data.startsWith('del_both:') ? '🗑️ បានលុបសារ និងវីដេអូដើមរួចរាល់' : '🗑️ បានលុបសាររួចរាល់',
       });
       if (cb.message) {
         await callTelegram('deleteMessage', {
           chat_id: cb.message.chat.id,
           message_id: cb.message.message_id,
         });
+        if (data.startsWith('del_both:')) {
+          const origId = Number(data.split(':')[1]);
+          if (origId) {
+            await callTelegram('deleteMessage', {
+              chat_id: cb.message.chat.id,
+              message_id: origId,
+            });
+          }
+        }
       }
       return;
     }
@@ -623,10 +632,9 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
       if (fileSize > MAX_TELEGRAM_DOWNLOAD_BYTES) {
         const mb = (fileSize / (1024 * 1024)).toFixed(1);
 
-        // Do NOT delete original video or message when > 20MB (not uploaded yet)
         const { magicUrl, manualUrl, title: videoTitle, thumbUrl } = await generateMagicUploadUrl(msg.caption, videoObj.file_name, videoObj);
 
-        await callTelegram('sendMessage', {
+        const sentBig = await callTelegram('sendMessage', {
           chat_id: chatId,
           parse_mode: 'Markdown',
           disable_web_page_preview: true,
@@ -634,18 +642,23 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
             inline_keyboard: [
               [{ text: '⚡ បើក Auto-Upload លើ Website (HappyHub)', url: magicUrl }],
               [{ text: '🌐 ចូលទំព័រ Upload ផ្ទាល់លើ Website', url: manualUrl }],
-              [{ text: '🗑️ លុបសារនេះចេញ (Delete)', callback_data: 'del_self' }],
+              [{ text: '🗑️ លុបសារ និងវីដេអូចេញ (Delete)', callback_data: `del_both:${msg.message_id}` }],
             ],
           },
           text: `⚠️ *File វីដេអូនេះមានទំហំធំ (${mb} MB)*\n\n` +
-            `Telegram Bot API កំណត់ការទាញយកត្រឹមតែ *20 MB* ចុះក្រោមប៉ុណ្ណោះ ដូច្នេះ Bot មិនទាន់អាច Auto-Upload ដោយផ្ទាល់បានទេ (រក្សាទុក File វីដេអូដើមនៅដដែល មិនលុបឡើយ)។\n\n` +
+            `Telegram Bot API កំណត់ការទាញយកត្រឹមតែ *20 MB* ចុះក្រោមប៉ុណ្ណោះ ដូច្នេះ Bot មិនទាន់អាច Auto-Upload ដោយផ្ទាល់បានទេ។\n\n` +
             `🚀 *ប្រព័ន្ធ Magic Auto-Upload ត្រៀមរួចជាស្រេច:*\n` +
             `• ចំណងជើង: «*${videoTitle}*» (Auto-filled)\n` +
             (thumbUrl ? `• រូបភាព Thumbnail: ✅ ទាញរួចរាល់ (Auto-attached on Website)\n` : '') +
             `• សិទ្ធិ Admin: Auto-Login (មិនបាច់វាយលេខសម្ងាត់)\n` +
             `• គាំទ្រទំហំវីដេអូ: រហូតដល់ *500 MB+* ផ្ទាល់ទៅកាន់ Cloudflare R2!\n\n` +
-            `👉 *សូមចុចប៊ូតុងខាងក្រោមដើម្បី Auto-Upload ភ្លាមៗ (សារនេះមិនលុបស្វ័យប្រវត្តិទេ ដើម្បីឱ្យ Admin អាចចុច Upload បានគ្រប់ពេល):*`,
+            `⏳ _សារនេះ និងវីដេអូដើមនឹងត្រូវលុបចេញដោយស្វ័យប្រវត្តិក្នុងរយៈពេល ៦០ វិនាទី (១ នាទី) ឬចុចប៊ូតុងខាងក្រោមដើម្បីលុបភ្លាមៗ_`,
         });
+
+        setTimeout(async () => {
+          await safeDelete(msg.message_id);
+          await safeDelete(sentBig?.result?.message_id);
+        }, 60000);
         return;
       }
 
@@ -851,7 +864,7 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
         if (uploadErr.message === 'FILE_TOO_BIG' || uploadErr.message?.toLowerCase().includes('too big')) {
           const { magicUrl, manualUrl, title: videoTitle, thumbUrl } = await generateMagicUploadUrl(msg.caption, videoObj.file_name, videoObj);
 
-          await callTelegram('sendMessage', {
+          const sentBigCatch = await callTelegram('sendMessage', {
             chat_id: chatId,
             parse_mode: 'Markdown',
             disable_web_page_preview: true,
@@ -859,18 +872,23 @@ export async function handleTelegramWebhook(req: Request, res: Response) {
               inline_keyboard: [
                 [{ text: '⚡ បើក Auto-Upload លើ Website (HappyHub)', url: magicUrl }],
                 [{ text: '🌐 ចូលទំព័រ Upload ផ្ទាល់លើ Website', url: manualUrl }],
-                [{ text: '🗑️ លុបសារនេះចេញ (Delete)', callback_data: 'del_self' }],
+                [{ text: '🗑️ លុបសារ និងវីដេអូចេញ (Delete)', callback_data: `del_both:${msg.message_id}` }],
               ],
             },
             text: `⚠️ *File វីដេអូនេះមានទំហំធំជាង 20 MB*\n\n` +
-              `Telegram Bot API មិនអនុញ្ញាតឱ្យ Bot ទាញយក File ធំជាង 20 MB ឡើយ (File ដើមរក្សាទុកដដែល មិនលុបទេ)។\n\n` +
+              `Telegram Bot API មិនអនុញ្ញាតឱ្យ Bot ទាញយក File ធំជាង 20 MB ឡើយ។\n\n` +
               `🚀 *ប្រព័ន្ធ Magic Auto-Upload ត្រៀមរួចជាស្រេច:*\n` +
               `• ចំណងជើង: «*${videoTitle}*» (Auto-filled)\n` +
               (thumbUrl ? `• រូបភាព Thumbnail: ✅ ទាញរួចរាល់ (Auto-attached on Website)\n` : '') +
               `• Auto-Login ជា Admin ដោយស្វ័យប្រវត្តិ\n` +
               `• គាំទ្រ File ធំៗរហូតដល់ *500 MB+* ផ្ទាល់ទៅកាន់ Cloudflare R2!\n\n` +
-              `👉 *ចុចប៊ូតុងខាងក្រោមដើម្បី Auto-Upload ទៅ HappyHub ភ្លាមៗ (សារនេះមិនលុបស្វ័យប្រវត្តិទេ):*`,
+              `⏳ _សារនេះ និងវីដេអូដើមនឹងត្រូវលុបចេញដោយស្វ័យប្រវត្តិក្នុងរយៈពេល ៦០ វិនាទី (១ នាទី) ឬចុចប៊ូតុងខាងក្រោមដើម្បីលុបភ្លាមៗ_`,
           });
+
+          setTimeout(async () => {
+            await safeDelete(msg.message_id);
+            await safeDelete(sentBigCatch?.result?.message_id);
+          }, 60000);
         } else {
           const sentErr = await callTelegram('sendMessage', {
             chat_id: chatId,
